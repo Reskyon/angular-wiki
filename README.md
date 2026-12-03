@@ -21,6 +21,8 @@ de Fernando Herrera en Udemy.
 - [Parte 9: Teslo Shop](https://github.com/Reskyon/angular-wiki/wiki/09-teslo-shop)
 - [Microfrontends en Angular](https://github.com/Reskyon/angular-wiki/wiki/microfrontends): una
   clase de arquitectura sobre cómo partir una aplicación entre varios equipos.
+- [MCP en Angular](https://github.com/Reskyon/angular-wiki/wiki/mcp): cómo conectar un asistente de IA con
+  las herramientas de Angular.
 - [Angular: preguntas y respuestas de entrevista](https://github.com/Reskyon/angular-wiki/wiki/entrevista-angular):
   40 preguntas por nivel, de principiante a experto.
 - [Hoja de atajos de Angular](https://github.com/Reskyon/angular-wiki/wiki/cheatsheet)
@@ -110,7 +112,7 @@ nginx:alpine sirve el sitio en angular-wiki.reskyon.com
   nada. Las páginas que no son una parte del curso (`ci-cd-y-despliegue`,
   `formato-del-codigo`, `nuevo-proyecto`) se declaran en la lista `EXTRA` del
   script y salen justo después de la Guía de estudio. Las que van más allá del
-  curso o lo repasan (`microfrontends` y `entrevista-angular`, en ese orden) se
+  curso o lo repasan (`microfrontends`, `mcp` y `entrevista-angular`, en ese orden) se
   declaran en `AFTER_BONUS` y salen después del Bonus, antes de la Hoja de atajos: una parte nueva nunca queda debajo de
   ellas. Una página con otro nombre hace fallar el build.
 - **Las anclas son las mismas que en GitHub** (`#módulo-8-…`, en minúsculas y
