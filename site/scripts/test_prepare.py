@@ -25,6 +25,7 @@ class PortfolioBonusTests(unittest.TestCase):
                 "09-teslo-shop": "Teslo Shop",
                 "10-new-chapter": "New chapter",
                 "microfrontends": "Micro-frontends",
+                "mcp": "MCP",
                 "entrevista-angular": "Interview",
             }.items():
                 (wiki / f"{name}.md").write_text(f"# {title}\n", encoding="utf-8")
@@ -55,7 +56,8 @@ class PortfolioBonusTests(unittest.TestCase):
 
             self.assertLess(nav.index("10-new-chapter.md"), nav.index("CV/Portfolio Angular"))
             self.assertLess(nav.index("CV/Portfolio Angular"), nav.index("microfrontends.md"))
-            self.assertLess(nav.index("microfrontends.md"), nav.index("entrevista-angular.md"))
+            self.assertLess(nav.index("microfrontends.md"), nav.index("mcp.md"))
+            self.assertLess(nav.index("mcp.md"), nav.index("entrevista-angular.md"))
             self.assertLess(nav.index("entrevista-angular.md"), nav.index("cheatsheet.md"))
             self.assertIn("portfolio-bonus/index.md", nav)
             self.assertIn("portfolio-bonus/learn-projects.md", nav)
