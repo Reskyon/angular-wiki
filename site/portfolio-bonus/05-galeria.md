@@ -3,7 +3,7 @@
 > Esta versión pública conserva las explicaciones y omite fragmentos que reproducen o adaptan la plantilla comercial.
 
 Esta parte construye la galería de trabajo creativo del portfolio: fotografías,
-identidad corporativa, ilustraciones y diseño UI/UX, sin escribir un texto por
+branding, ilustraciones y diseño UI/UX, sin escribir un texto por
 imagen. Parte de una carpeta de archivos y llega a una página con filtros, una
 pantalla de carga que no deja huecos, un visor que se maneja con el teclado y
 una entrada en la portada que la mantiene dentro del recorrido de lectura.
@@ -96,7 +96,7 @@ teaser:
   description: >-
     My path started in graphic design, and the habit of looking carefully never
     left. This gallery brings together some of that creative work over the
-    years: photographs I took as an amateur, corporate identity, digital
+    years: photographs I took as an amateur, branding, digital
     illustration, UI/UX design and social media campaigns. Come in and take a
     look.
   cta: Visit the gallery
@@ -104,7 +104,7 @@ teaser:
   coverAlt: Stone column topped with a bull, against a deep blue sky
 categories:
   - id: branding
-    title: Corporate identity
+    title: Branding
     ratio: '1 / 1'
   - id: illustration
     title: Digital illustration
@@ -935,7 +935,7 @@ teaser:
   description: >-
     My path started in graphic design, and the habit of looking carefully never
     left. This gallery brings together some of that creative work over the
-    years: photographs I took as an amateur, corporate identity, digital
+    years: photographs I took as an amateur, branding, digital
     illustration, UI/UX design and social media campaigns. Come in and take a
     look.
   cta: Visit the gallery

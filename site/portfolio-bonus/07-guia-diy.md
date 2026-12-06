@@ -2,11 +2,23 @@
 
 > Esta versión pública conserva las explicaciones y omite fragmentos que reproducen o adaptan la plantilla comercial.
 
-Esta parte construye la guía DIY del portfolio. DIY viene del inglés *do it
-yourself*, «hazlo tú mismo». Es una versión corta de esta guía de construcción,
-en inglés y en español, para quien quiere convertir una plantilla en su propio
-portfolio y CV con Angular. Tiene seis pasos, y cada uno dice qué cambiar, qué
-archivo abrir y cómo comprobar el resultado. El repositorio es el del portfolio
+Esta parte construye la sección DIY del portfolio. DIY viene del inglés
+*do it yourself*, «hazlo tú mismo». Reúne tres guías públicas en inglés y en
+español: un portfolio pequeño con Angular en ocho pasos, un CV en PDF desde HTML
+y CSS en cuatro, y una plataforma para publicarlo en ocho. Cada guía parte de
+requisitos explícitos, amplía el mismo ejemplo y comprueba el resultado antes
+de continuar.
+
+La guía de Angular construye el proyecto, el hero, los estilos, el contenido YAML
+validado, los dos idiomas, los proyectos Markdown, una imagen y el HTML estático.
+La del CV comienza con una fuente del sistema y una primera impresión manual.
+La de plataforma sigue el contenedor, el CI, Coolify, el dominio, los certificados,
+la protección del origen, el panel y el webhook hasta comprobar la entrega.
+Aquí seguimos la implementación de esa sección en el portfolio: sus componentes,
+su esquema de contenido y su navegación. Los fragmentos de esta página explican
+esa implementación, no el código del proyecto didáctico que construye el lector.
+
+El repositorio es el del portfolio
 de janioisacura.com, un sitio Angular con el contenido en Markdown y YAML,
 prerenderizado a HTML estático. Para seguir esta parte en tu proyecto necesitas
 una aplicación Angular con rutas y un paso que prepare el contenido antes de
@@ -20,7 +32,9 @@ portada, el cambio de idioma que caía en otro paso, el historial que se llenaba
 de pasos.
 
 **Proyecto:** `content/en/diy.yml`, `content/es/diy.yml`,
-`scripts/diy-content.mjs`, `src/app/home/pages/diy-page/`,
+`content/en/diy-cv-pdf.yml`, `content/es/diy-cv-pdf.yml`,
+`content/en/diy-platform.yml`, `content/es/diy-platform.yml`,
+`scripts/diy-content.mjs`, `src/app/app.routes.ts`, `src/app/home/pages/diy-page/`,
 `src/app/home/components/diy-teaser/`,
 `src/app/home/constants/diy-teaser.constants.ts` y `diy-labels.constants.ts`,
 `src/app/home/utils/diy-active-step.utils.ts`,
@@ -32,8 +46,13 @@ de pasos.
 **Sitio publicado:** la guía vive en
 [janioisacura.com/en/diy](https://janioisacura.com/en/diy) y
 [janioisacura.com/es/diy](https://janioisacura.com/es/diy), y su entrada está en
-la portada, arriba de Contacto. Para verla en local, `npm start` y abrir
-`/en/diy`.
+la portada, arriba de Contacto. La guía del CV vive en
+[janioisacura.com/en/diy/cv-pdf](https://janioisacura.com/en/diy/cv-pdf), y su
+entrada está debajo de la primera. La tercera, la
+[Parte 8: Tu propia plataforma para mostrar tu trabajo](08-publicar-tu-trabajo.md)
+contada en el sitio, vive en
+[janioisacura.com/en/diy/platform](https://janioisacura.com/en/diy/platform). Para verlas en local, `npm start` y
+abrir `/en/diy`, `/en/diy/cv-pdf` o `/en/diy/platform`.
 
 **Qué vas a aprender:**
 
@@ -51,6 +70,9 @@ la portada, arriba de Contacto. Para verla en local, `npm start` y abrir
 - [Módulo D4](#módulo-d4-el-cierre-hacia-el-bonus): **El cierre hacia el Bonus.**
   Un enlace externo que abre en otra pestaña y lo anuncia, y una guía que se lee
   sin el repositorio privado.
+- [Módulo D5](#módulo-d5-una-segunda-guía-con-su-propia-página): **Una segunda
+  guía con su propia página.** La guía del CV en PDF: una lista de guías, una
+  página elegida por la ruta y cada guía cargada solo cuando se abre.
 
 Cada módulo sigue el mismo orden: el problema que resuelve, la decisión tomada
 en este sitio, el procedimiento o el código completo, cómo funciona por
@@ -58,8 +80,8 @@ dentro, errores comunes y preguntas de entrevista con su respuesta.
 
 Esta página es una parte de la guía [Cómo se construye este sitio](como-se-construye.md).
 La anterior es la [Parte 6: Metadatos para compartir y buscadores](06-seo-y-vista-previa.md).
-Esta es, por ahora, la última parte; para volver al principio, abre el
-[índice de la guía](como-se-construye.md).
+La siguiente es la [Parte 8: Tu propia plataforma para mostrar tu trabajo](08-publicar-tu-trabajo.md),
+que explica cómo se publica el sitio terminado.
 
 ---
 
@@ -71,7 +93,7 @@ Fuente: `content/en/diy.yml`, `content/es/diy.yml`, `scripts/diy-content.mjs`,
 
 ### El problema que resuelve
 
-Una guía de seis pasos en dos idiomas es mucho texto, con bloques de código,
+Una guía de ocho pasos en dos idiomas es mucho texto, con bloques de código,
 listas de archivos y comprobaciones. Si ese texto vive dentro de los componentes,
 cambiar una frase obliga a tocar código, y nada impide que una versión tenga un
 paso menos que la otra. Hacía falta lo mismo que en el resto del sitio: el texto
@@ -192,7 +214,7 @@ export function checkSameDiy(diys, locales) {
   navegador recibe HTML ya hecho, sin descargar un conversor, y el texto está en
   la página prerenderizada.
 - **Las pruebas.** `diy-content.test.mjs` prueba cada regla con datos pequeños y,
-  al final, los archivos reales: seis pasos en los dos idiomas y el cierre en el
+  al final, los archivos reales: ocho pasos en los dos idiomas y el cierre en el
   Bonus público.
 
 ### Errores comunes
@@ -223,7 +245,7 @@ tipados y ya comprobados.
 **Respuesta:**
 
 Porque cada archivo puede ser válido por su cuenta y la pareja estar rota. Si el
-inglés tiene seis pasos y el español cinco, o un `id` distinto, el cambio de
+inglés tiene ocho pasos y el español siete, o un `id` distinto, el cambio de
 idioma lleva a un paso que no existe. Esa regla solo se ve mirando los dos
 archivos juntos.
 
@@ -256,7 +278,7 @@ Contacto. Rompía dos reglas del sitio: Contacto es siempre la última sección,
 todo lo que tiene página propia tiene también su entrada en la portada. Quien
 leía la portada de arriba abajo, siguiendo «Siguiente capítulo», nunca llegaba a
 la guía. Además, la página tenía que cargarse solo al visitarla: la portada no
-debe descargar seis pasos de texto.
+debe descargar los ocho pasos de texto.
 
 ### La decisión en este sitio
 
@@ -355,7 +377,7 @@ La página inserta el HTML de cada paso y declara sus estilos como globales:
   Ningún componente cambió para eso.
 - **Qué viaja en el paquete de la portada.** La entrada lee `DIY_TEASER`, cuatro
   textos por idioma. La ruta lee `DIY_LABELS` para la descripción. El módulo
-  generado con los seis pasos solo se importa dentro del *resolver* y de la
+  generado con los ocho pasos solo se importa dentro del *resolver* y de la
   página, que se cargan al visitar la guía.
 - **Por qué estilos globales.** Angular aísla los estilos de un componente
   agregando un atributo a cada elemento de su plantilla. El HTML que llega por
@@ -372,7 +394,7 @@ La página inserta el HTML de cada paso y declara sus estilos como globales:
 
 - **Poner la sección después de Contacto o solo en el menú.** El hilo de
   «Siguiente capítulo» se rompe y la lectura de la portada no llega a la guía.
-- **Importar `DIY` en la entrada o en las rutas.** La portada descargaría los seis
+- **Importar `DIY` en la entrada o en las rutas.** La portada descargaría los ocho
   pasos aunque nadie abra la guía.
 - **Estilos con el aislamiento normal para HTML de `[innerHTML]`.** Los bloques de
   código y las listas del Markdown quedarían sin estilo.
@@ -683,8 +705,175 @@ querer volver a ella. Si se hace, hay que avisarlo en el nombre del enlace y usa
 
 Porque las pruebas de reglas usan datos inventados y demuestran que la regla
 funciona, no que el contenido publicado la cumple. La prueba con los archivos
-reales fija lo que importa del producto: seis pasos en los dos idiomas y el
+reales fija lo que importa del producto: ocho pasos en los dos idiomas y el
 cierre en el Bonus público. Si alguien cambia la URL por error, falla en la
 integración continua y no en producción.
 
 <!-- /study-guide:section:diy-d4-bonus-link -->
+
+---
+
+<!-- study-guide:section:diy-d5-second-guide -->
+## Módulo D5: Una segunda guía con su propia página
+
+Fuente: `scripts/diy-content.mjs`, `scripts/prepare-content.mjs`,
+`scripts/seo-content.mjs`, `src/app/app.routes.ts`,
+`src/app/home/constants/diy-labels.constants.ts`,
+`src/app/home/constants/diy-teaser.constants.ts`,
+`src/app/home/pages/diy-page/diy-page.component.ts` y
+`src/app/shared/components/language-switcher/language-switcher.component.ts`, con
+sus pruebas.
+
+### El problema que resuelve
+
+La sección DIY nació con una sola guía, la del portfolio con Angular. Después
+llegó otra, más corta y de otro tema: cómo guardar un CV como HTML y CSS e
+imprimirlo a PDF con el navegador. La guía de Angular tenía entonces seis pasos;
+añadir el CV como paso 7 mezclaba dos historias. Quien quiere su CV en PDF no
+necesita recorrer la guía de Angular, y quien sigue esa guía no espera terminar
+imprimiendo un PDF.
+Hacía falta que cada guía tuviera su página, su entrada en la portada y su lugar
+en el sitemap, sin copiar la página entera.
+
+### La decisión en este sitio
+
+- **Una guía, un archivo.** La del CV vive en `content/<idioma>/diy-cv-pdf.yml`,
+  con el mismo esquema que `diy.yml` y la misma validación.
+- **Una página, elegida por la ruta.** `/en/diy` y `/en/diy/cv-pdf` usan el mismo
+  componente. La ruta dice qué guía es (`data.guide`) y un *resolver* carga su
+  contenido.
+- **Las guías son una lista**, una en los scripts (`DIY_GUIDES`) y otra en Angular
+  (`DIY_GUIDE_PATHS`). Agregar una tercera es sumar una línea en cada lista, no
+  tocar la página.
+- **Lo que cambia entre guías son pocas etiquetas.** La descripción y los nombres
+  de los dos apartados del final de cada paso: en la guía de Angular, «Lo que
+  Angular te da» y «Lo que añade este portfolio»; en la del CV, «Lo que hace el
+  navegador» y «Lo que añades tú».
+- **En la portada, todas las guías en la misma sección DIY**, primero la de
+  Angular, debajo la del CV y al final la de la plataforma, cada una con su
+  título, su descripción y su botón.
+- **La tercera guía confirmó la lista.** La de la plataforma (`diy-platform.yml`,
+  en `/diy/platform`) cuenta en el sitio la
+  [Parte 8, tu propia plataforma para mostrar tu trabajo](08-publicar-tu-trabajo.md),
+  como un tutorial que construye y comprueba la plataforma, sin enlace de cierre. Agregarla
+  fue sumar una línea en cada lista y sus dos archivos de contenido.
+- **Pasos narrativos.** Una guía que se lee como una historia no encaja en las
+  cajas de «El cambio», «Dónde mirar» y «Cómo comprobarlo». Por eso un paso puede
+  ser de dos clases: un paso práctico, con todos los campos, o un paso narrativo,
+  con solo su `id`, su título y su texto. La validación rechaza un paso con
+  algunos campos prácticos y no todos, y la página muestra las cajas solo cuando
+  el paso las tiene.
+
+### El código
+
+La lista de los scripts dice, para cada guía, de qué archivo sale, cómo se llama
+su módulo generado y en qué dirección vive:
+
+```js
+export const DIY_GUIDES = [
+  { file: 'diy', constant: 'DIY', page: '/diy' },
+  { file: 'diy-cv-pdf', constant: 'DIY_CV_PDF', page: '/diy/cv-pdf' },
+  { file: 'diy-platform', constant: 'DIY_PLATFORM', page: '/diy/platform' },
+]
+```
+
+El paso que prepara el contenido recorre esa lista: valida cada guía en cada
+idioma, compara los dos idiomas y escribe un módulo por guía. El sitemap usa la
+misma lista, así que una guía nueva aparece en él sin tocarlo.
+
+Del lado de Angular, cada guía tiene una ruta por idioma, y el contenido llega
+por la ruta:
+
+```ts
+const DIY_GUIDE_CONTENT: Record<DiyGuideId, () => Promise<Record<Locale, Diy>>> = {
+  portfolio: () => import('@generated/diy').then((module) => module.DIY),
+  'cv-pdf': () => import('@generated/diy-cv-pdf').then((module) => module.DIY_CV_PDF),
+  platform: () => import('@generated/diy-platform').then((module) => module.DIY_PLATFORM),
+}
+
+async function loadDiy(data: Data): Promise<Diy> {
+  const guide = await DIY_GUIDE_CONTENT[data['guide'] as DiyGuideId]()
+  return guide[data['locale'] as Locale]
+}
+
+const diyContent: ResolveFn<Diy> = (route) => loadDiy(route.data)
+```
+
+```ts
+...(Object.keys(DIY_GUIDE_PATHS) as DiyGuideId[]).map((guide) => ({
+  path: [locale, ...DIY_GUIDE_PATHS[guide]].join('/'),
+  title: diyTitle,
+  data: { locale, guide, description: DIY_GUIDE_LABELS[guide][locale].description },
+  resolve: { pageMetadata: setPageMetadata, diy: diyContent },
+  loadComponent: () =>
+    import('@home/pages/diy-page/diy-page.component').then((module) => module.DiyPageComponent),
+})),
+```
+
+La página ya no importa ninguna guía; lee la que le dio la ruta:
+
+```ts
+protected readonly locale = this.route.snapshot.data['locale'] as Locale
+private readonly guide = this.route.snapshot.data['guide'] as DiyGuideId
+protected readonly diy = this.route.snapshot.data['diy'] as Diy
+protected readonly guideLabels = DIY_GUIDE_LABELS[this.guide][this.locale]
+```
+
+### Cómo funciona por dentro
+
+- **Por qué un *resolver* y no un `import` en la página.** Si la página importa
+  todas las guías, el empaquetador las pone junto a la página, y abrir `/en/diy`
+  descarga también el contenido del CV. Con el `import()` dentro del *resolver*,
+  cada guía queda en su propio trozo (*chunk*) y solo se descarga la que se abre.
+  El título de la pestaña usa la misma función, y el navegador guarda el módulo
+  ya cargado, así que el contenido se pide una sola vez.
+- **`Record<DiyGuideId, …>` como red de seguridad.** El tipo `DiyGuideId` es la
+  unión `'portfolio' | 'cv-pdf' | 'platform'`. Un `Record` con esa clave obliga a que cada
+  objeto (rutas, etiquetas, contenido) tenga una entrada por guía: si falta una,
+  TypeScript no compila.
+- **Lo que TypeScript no ve.** La lista de los scripts está en JavaScript, fuera
+  de Angular. Una prueba de contenido lee `DIY_GUIDE_PATHS` del archivo de Angular
+  y comprueba que nombre las mismas páginas que `DIY_GUIDES`. Sin ella, una guía
+  en una sola lista sería una entrada del sitemap que responde 404, o una página
+  que falta en el sitemap.
+- **El cambio de idioma, en todas las guías.** El selector de idioma lleva al mismo
+  paso cuando la dirección es `/diy#paso` o `/diy/<guía>#paso`:
+
+  ```ts
+  return /^\/diy(?:\/[a-z0-9-]+)?#./.test(suffix) ? {} : KEEP_SCROLL
+  ```
+
+### Errores comunes
+
+- **Agregar la guía como un paso más de otra.** Si el tema es distinto, quien
+  llega por uno de los dos temas tiene que atravesar el otro.
+- **Copiar la página para la segunda guía.** Dos componentes casi iguales se
+  separan con el tiempo: un arreglo en uno no llega al otro.
+- **Importar todas las guías en la página.** Funciona, pero cada página carga el
+  contenido de todas.
+- **Una lista en un solo lado.** La guía nueva existe en el sitemap pero no en
+  las rutas, o al revés. La prueba de sincronía lo detiene.
+
+### Preguntas de entrevista (senior)
+
+#### 1. ¿Cuándo conviene que una ruta resuelva los datos en lugar de que el componente los importe?
+
+**Respuesta:**
+
+Cuando el mismo componente muestra datos distintos según la ruta, y esos datos
+pesan. Con un `import` estático, el componente arrastra todos los datos posibles
+a su paquete. Con un *resolver* y un `import()` dinámico, la ruta decide qué
+cargar y el componente solo lee lo que recibe. Además, la página no se pinta
+hasta tener los datos, así que no hay un estado vacío que manejar.
+
+#### 2. Tienes la misma lista en un script de Node y en una aplicación Angular. ¿Cómo evitas que se desincronicen?
+
+**Respuesta:**
+
+Lo ideal es una sola fuente, por ejemplo un JSON que lean los dos. Si cada lado
+necesita su propio formato, una prueba que lea las dos y las compare convierte el
+«mantener en sincronía» de un comentario en una regla que falla en la
+integración continua. Conviene comprobar que la prueba falla de verdad: cambiar
+una de las listas a propósito y ver el error.
+
+<!-- /study-guide:section:diy-d5-second-guide -->

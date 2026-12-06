@@ -105,6 +105,12 @@ al revés.
   `<p>` con la **SemiBold Italic** a 40/70/100 px, que es donde está el peso
   visual, como en la plantilla. La intro es la descripción. Son los dos
   estilos de título de la pizarra de marca (Parte 1, Módulo M5).
+- Después se sumó una línea entre el rol y la intro, `stack`: la misma frase
+  que va debajo del título en los PDF del CV, y que dice qué cubre el rol más
+  allá de la interfaz. Sale de `profile.yml`, es obligatoria en los dos idiomas
+  (sin ella la validación del contenido falla) y va en un `<p class="stack">`
+  a 16/20 px con peso 600. El fragmento de abajo muestra la primera etapa, sin
+  esa línea.
 - Sin efecto máquina de escribir: el rol es texto en el HTML prerenderizado.
 - Un solo botón, «View projects», en esta primera etapa. Los botones de descarga
   del CV llegaron después, cuando existieron los PDF (ver «Después: los botones de
@@ -1722,9 +1728,12 @@ prerenderizado las recorre y escribe un `index.html` por ruta.
   principio de la segunda; es aceptable.
 - **La franja de la página.** La portada es vertical (830 × 956) y el modal
   de Portify usa una imagen de 1199 × 505. En vez de pedir dos imágenes,
-  `aspect-ratio: 1199 / 505` fija la caja, `object-fit: cover` recorta y
-  `object-position: top` deja la parte superior, que es donde está lo
-  importante en una captura. Los atributos `width`/`height` del `<img>`
+  `aspect-ratio: 1199 / 505` fija la caja y `object-fit: cover` recorta.
+  Qué parte queda lo decide cada proyecto con `coverPosition` en su front
+  matter: el centro por defecto, que sirve para un logo, y `top` para una
+  captura, donde lo importante está arriba (la guía de Angular). La página
+  lo convierte en una clase, `cover-top` o `cover-center`, en vez de un
+  `style` en línea. Los atributos `width`/`height` del `<img>`
   siguen evitando el salto de diseño mientras carga.
 - **`ViewEncapsulation.None`.** El cuerpo llega por `[innerHTML]`: Angular
   lo inserta ya como HTML, sin el atributo `_ngcontent-xxx` que pone a los
@@ -1827,8 +1836,9 @@ aplicaciones») pasó a ocho al comprobar cuántas había publicadas.
 - **Usar `::ng-deep`** para llegar al `innerHTML`: funciona hoy, pero está
   marcado como obsoleto y el selector se cuela fuera del componente igual.
 - **Estirar la portada vertical** a la franja sin `object-fit`: la imagen se
-  deforma; con `object-fit: cover` pero sin `object-position`, se centra y
-  recorta la cabecera.
+  deforma. Y una sola posición para todas las portadas no sirve: anclada
+  arriba, un logo centrado queda cortado; centrada, una captura pierde su
+  cabecera. Por eso la posición es un dato del proyecto.
 - **Un `<a>` dentro de otro `<a>`** para hacer clicable toda la tarjeta con
   el título también enlazado: HTML inválido. Por eso son dos enlaces
   hermanos.
@@ -1896,8 +1906,8 @@ con tres claves escritas en `app.js`. Este sitio decidió en noviembre de
 validación del contenido exige un enlace con `id: linkedin`. De la plantilla
 sirven la composición de los ítems (círculo con icono y texto al lado) y los
 iconos sociales redondos que se rellenan de negro al pasar el ratón; el
-resto se descarta. Además el sitio de Reskyon está en construcción y su
-enlace tenía que desaparecer sin borrarlo del contenido.
+resto se descarta. Además, mientras el sitio de Reskyon estuvo en
+construcción, su enlace tenía que desaparecer sin borrarlo del contenido.
 
 ### La decisión en este sitio
 
@@ -1915,8 +1925,10 @@ enlace tenía que desaparecer sin borrarlo del contenido.
   muestra su etiqueta dentro del círculo en vez de un símbolo que no lo
   represente. Cada uno lleva `title` con el nombre y un `aria-label` con el
   nombre más «(abre en una pestaña nueva)».
-- El enlace a Reskyon queda **comentado** en los dos `profile.yml` con una
-  nota para restaurarlo; el componente no sabe nada de Reskyon.
+- El enlace a Reskyon estuvo **comentado** en los dos `profile.yml`, con una
+  nota para restaurarlo, mientras su sitio estaba en construcción. Volvió el
+  24 de noviembre de 2026, el día que se publicó reskyon.com, quitando el
+  comentario: el componente nunca supo nada de Reskyon.
 - Sin formulario, correo ni mapa; sin «Next chapter», porque es la última
   sección y el componente compartido no pinta nada en ella (Módulo S2).
 
@@ -1984,11 +1996,14 @@ links:
   - id: github
     label: GitHub
     url: https://github.com/Yanioconjota
-  # Reskyon is hidden while its site is under construction; restore the entry when it launches.
-  # - id: reskyon
-  #   label: Reskyon
-  #   url: https://reskyon.com/
+  - id: reskyon
+    label: Reskyon
+    url: https://reskyon.com/
 ```
+
+Mientras el sitio de Reskyon estuvo en construcción, esas tres últimas líneas
+iban comentadas, con una línea encima que explicaba por qué y pedía
+restaurarlas al publicarse. Restaurarlas fue quitar el `#`.
 
 `contact.component.spec.ts` renderiza el componente con tres enlaces
 (`linkedin`, `reskyon` y un `website` sin icono) y comprueba que todos

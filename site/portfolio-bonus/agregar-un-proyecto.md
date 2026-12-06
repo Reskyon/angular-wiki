@@ -28,11 +28,14 @@ del repositorio; esta página lo aplica paso a paso.
 ## 1. La portada del proyecto
 
 La tarjeta muestra la imagen a 415 × 478 px (vertical) y la página de detalle
-la recorta a una franja ancha (1199 × 505) anclada arriba. Por eso:
+la recorta a una franja ancha (1199 × 505). Qué parte de la imagen queda en la
+franja lo dice `coverPosition`: el **centro** si no lo escribes, o `top` y
+`bottom` para quedarte con la parte de arriba o la de abajo. Por eso:
 
 1. Prepara una imagen de **830 × 956 px** (el doble, para pantallas de alta
-   densidad) con lo importante en la parte **superior**: es lo único que se
-   ve en la franja de la página.
+   densidad) con lo importante en el centro. Si es una captura de pantalla,
+   lo importante suele estar arriba: entonces escribe `coverPosition: top`,
+   como la guía de Angular. El logo de Reskyon va centrado y no lo necesita.
 2. Guárdala como `public/images/projects/<slug>.jpg` (JPEG para capturas y
    fotos; PNG si hay texto fino o transparencia). Para la guía de Angular es
    una captura de su portada.
@@ -42,13 +45,16 @@ la recorta a una franja ancha (1199 × 505) anclada arriba. Por eso:
    qué es, no «imagen del proyecto».
 
 `cover` y `coverAlt` van juntos: el script rechaza uno sin el otro
-(`"cover" and "coverAlt" must be supplied together`). Hoy todos los proyectos
+(`"cover" and "coverAlt" must be supplied together`). `coverPosition` acepta
+sólo `top`, `center` y `bottom`, y sólo si hay `cover`; cualquier otro valor
+detiene la preparación. Hoy todos los proyectos
 llevan portada; una tarjeta sin imagen se vería vacía.
 
 ## 2. El archivo en inglés
 
 Crea `content/en/projects/<slug>.md` con este front matter (todos los campos
-salvo `cover`, `coverAlt`, `links` y `deployments` son obligatorios):
+salvo `cover`, `coverAlt`, `coverPosition`, `links` y `deployments` son
+obligatorios):
 
 ```md
 ---
@@ -64,6 +70,7 @@ stack:
 featured: true
 order: 1
 cover: /images/projects/angular-guide.jpg
+coverPosition: top
 coverAlt: Home page of the Angular guide, with the module index and the search box
 links:
   - label: Read the guide (in Spanish)
@@ -183,8 +190,11 @@ muestra cómo comprobar que esa versión llegó a la web.
 
 - **Slugs distintos por idioma** (`guia-angular` en español): el script
   falla con `missing translation`. El `slug` es el mismo en los dos.
-- **Portada vertical con lo importante abajo:** en la página de detalle la
-  franja muestra sólo la parte superior.
+- **Lo importante de la portada fuera de la franja:** la página de detalle
+  muestra sólo una franja ancha, y cuál depende de `coverPosition`: el centro
+  si no lo escribes, la parte de arriba con `top` y la de abajo con
+  `bottom`. Si lo importante está arriba (una captura), usa `top`; si está
+  abajo, `bottom`.
 - **Cuerpo con los párrafos pegados** (sin línea en blanco): Markdown los
   une en uno solo.
 - **Enlaces `http://` sin certificado o rutas relativas en `links`:** el
