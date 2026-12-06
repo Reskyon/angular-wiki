@@ -69,7 +69,7 @@ La aplicación compila. Ahora empaquetaremos tanto su compilación como el servi
 Crea `Dockerfile` en la raíz del proyecto:
 
 ~~~dockerfile
-FROM node:22-alpine AS build
+FROM node:24-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
@@ -275,14 +275,16 @@ Activa Always Use HTTPS de Cloudflare para redirigir las visitas a HTTPS. El eje
 
 El dominio público funciona. Full (strict) autentica tu servidor ante Cloudflare. Ahora autenticaremos a Cloudflare ante el servidor con Authenticated Origin Pulls (AOP), una comprobación de certificado de cliente.
 
-Usa un certificado propio para esta zona. El AOP global comparte un certificado entre cuentas y no identifica tu zona. Trabaja en tu computadora, en Bash con OpenSSL instalado: Git Bash con OpenSSL, Linux o macOS.
+Usa un certificado propio para esta zona. El AOP global comparte un certificado entre cuentas y no identifica tu zona. Trabaja en tu computadora, en Bash (Git Bash, Linux o macOS), con **OpenSSL 3.x**. Comprueba `openssl version`: debe indicar OpenSSL 3.x, no LibreSSL. En macOS, instálalo con `brew install openssl@3`, ejecuta `export PATH="$(brew --prefix openssl@3)/bin:$PATH"` en esa terminal y comprueba otra vez la versión. La [documentación de OpenSSL req](https://docs.openssl.org/3.3/man1/openssl-req/) explica `-noenc` y `-addext`.
+
+Cada comando de solicitud fija `MSYS_NO_PATHCONV=1` solo para esa ejecución: Git Bash convertiría el subject `/CN=...` en una ruta de Windows. En Linux y macOS esa variable no cambia el comportamiento de OpenSSL.
 
 ~~~bash
 mkdir aop-example
 cd aop-example
 chmod 700 .
-openssl req -x509 -newkey rsa:4096 -sha256 -days 1825 -keyout aop-ca.key -out aop-ca.crt -subj "/CN=example.com Origin Pull CA" -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign,cRLSign"
-openssl req -new -newkey rsa:2048 -noenc -keyout aop-client.key -out aop-client.csr -subj "/CN=example.com Origin Pull Client"
+MSYS_NO_PATHCONV=1 openssl req -x509 -newkey rsa:4096 -sha256 -days 1825 -keyout aop-ca.key -out aop-ca.crt -subj "/CN=example.com Origin Pull CA" -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign,cRLSign"
+MSYS_NO_PATHCONV=1 openssl req -new -newkey rsa:2048 -noenc -keyout aop-client.key -out aop-client.csr -subj "/CN=example.com Origin Pull Client"
 ~~~
 
 Elige una contraseña segura para la clave de la CA cuando se solicite. Crea `aop-client.ext` en esa carpeta:
@@ -350,9 +352,11 @@ El firewall limita los orígenes de red y AOP limita los certificados de cliente
 
 La aplicación pública está protegida. El panel necesita comprobar la identidad de quien entra; GitHub necesita una sola ruta de eventos que no le pida iniciar sesión en Access.
 
-Configura el dominio de instancia de Coolify como `https://admin.example.com` y conserva el túnel SSH. Crea su DNS con proxy y comprueba que Origin CA cubre ese nombre.
+Antes de crear un registro DNS público para el panel, en Cloudflare Zero Trust → Access → Applications añade una aplicación self-hosted para el hostname completo `admin.example.com`. Crea una política Allow para tu identidad o grupo mediante el proveedor de identidad que hayas configurado. Evita una regla Everyone y guarda la aplicación y la política.
 
-En Cloudflare Zero Trust → Access → Applications añade una aplicación self-hosted para el hostname admin completo. Crea una política Allow para tu identidad o grupo mediante el proveedor de identidad que hayas configurado. Evita una regla Everyone. Después de autenticarte, comprueba el panel y sus funciones en tiempo real; una pantalla de login no demuestra que funcione el destino.
+Conserva el túnel SSH. Ahora configura el dominio de instancia de Coolify como `https://admin.example.com`, comprueba que Origin CA cubre ese nombre y crea su registro A con proxy apuntando al servidor. En incógnito, verifica que Access impide entrar antes de mostrar el panel. Autentícate y comprueba el panel y sus funciones en tiempo real; una pantalla de login no demuestra que funcione el destino.
+
+
 
 El webhook usará otro hostname: `hooks.example.com`. En Dynamic Configurations del proxy añade `portfolio-hooks.yaml`:
 
@@ -378,6 +382,8 @@ La regla coincide solo con ese hostname, esa ruta exacta y el método POST. Exig
 
 Deja el hostname hooks fuera de la aplicación Access del panel; si una aplicación Access más amplia lo incluye, acota esa política o excluye solo este hostname. Ningún otro router debe publicar el panel mediante hooks.
 
+En Cloudflare DNS → Records crea un registro A de nombre hooks con la IPv4 del servidor y Proxied activado. Comprueba que Origin CA cubre `hooks.example.com` y que `nslookup hooks.example.com` devuelve direcciones de Cloudflare.
+
 En la GitHub App configura la URL del webhook como `https://hooks.example.com/webhooks/source/github/events`. Conserva la coincidencia del secreto del webhook entre la aplicación y Coolify. GitHub firma las entregas y Coolify debe validar esa firma. Los service tokens de Access sirven para otras automatizaciones, pero el webhook de GitHub no envía esos headers por su cuenta.
 
 Usa el dominio de instancia como dirección privada del panel y comprueba que los callbacks de la GitHub App siguen volviendo a él. No abras todo el panel para reparar un callback.
@@ -402,7 +408,9 @@ Las piezas están listas. Activa el despliegue automático del recurso en Coolif
 
 GitHub envía un evento firmado al hostname hooks. Coolify clona main, construye la imagen y arranca la versión nueva. Comprueba el SHA del commit en el log del despliegue; después pide la página pública y busca la frase nueva exacta. El éxito del webhook solo demuestra la entrega del evento.
 
-En un recurso de pruebas, provoca a propósito un fallo de construcción de imagen y confirma que se sigue sirviendo la versión anterior. Después restaura el código correcto. Esto comprueba un fallo **durante la compilación**, no cualquier fallo en ejecución: una aplicación puede compilar y tener una ruta rota. Revisa los health checks y practica redesplegar un commit anterior que sabes que funciona.
+Usa el mismo recurso de este servidor dedicado al ejercicio. Anota el SHA del commit que funciona y su frase visible; después desactiva el despliegue automático en Coolify. Crea una rama local con `git switch -c build-failure-check`. En su Dockerfile inserta `RUN exit 1` justo después de `RUN npm run build`, antes de la etapa de Nginx. Confirma ese archivo en Git y sube la rama a GitHub; no la fusiones en main.
+
+En el recurso existente de Coolify cambia temporalmente la rama de origen de main a build-failure-check, guarda y despliega manualmente. Comprueba que el log identifica el commit de prueba y falla en `RUN exit 1`. Pide la página pública y verifica que sigue sirviendo la frase anterior. Después restaura la rama de origen del recurso a main, guarda, despliega el commit conocido y reactiva el despliegue automático. Esto comprueba un fallo **durante la compilación**, no cualquier fallo en ejecución: una aplicación puede compilar y tener una ruta rota. Revisa los health checks y practica redesplegar el commit que habías anotado.
 
 La plataforma completa queda así:
 
@@ -437,7 +445,7 @@ Conserva un procedimiento breve: cómo desplegar, leer logs, renovar cada certif
 
 1. GitHub registra el evento firmado correcto y Coolify muestra el commit esperado.
 2. El HTML público contiene la frase editada; las rutas válidas funcionan y las desconocidas devuelven 404.
-3. El build fallido del recurso de pruebas conserva visible la frase anterior.
+3. El fallo de compilación provocado en el recurso existente deja disponible la versión anterior; al terminar, su rama de origen vuelve a ser main.
 4. El procedimiento registra las renovaciones y la recuperación que realmente comprobaste.
 
 <!-- /study-guide:section:publish-p8-diagram -->
