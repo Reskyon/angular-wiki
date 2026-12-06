@@ -37,6 +37,7 @@ Si no tienes Coolify, completa primero su [instalación autogestionada](https://
 ~~~bash
 ssh -N -L 8000:127.0.0.1:8000 <SSH_USER>@<SERVER_IP>
 ~~~
+
 Sustituye los marcadores entre ángulos antes de ejecutar comandos. Deja abierta esa terminal y visita `http://localhost:8000`. Comprueba que el servidor y el proxy aparecen disponibles en Coolify.
 
 Usaremos `app.example.com` para la aplicación pública, `admin.example.com` para el panel y `hooks.example.com` para los eventos de GitHub. Configuraremos su [DNS y HTTPS](#módulo-p5-configura-el-dominio-y-https-en-las-dos-conexiones) después de crear el recurso de aplicación.
@@ -47,6 +48,7 @@ Hay dos recorridos diferentes:
 Código: rama → PR → comprobaciones → revisión → main → compilación en Coolify
 Visita: consulta DNS y, después, navegador → Cloudflare → Traefik → Nginx → archivos estáticos
 ~~~
+
 El DNS resuelve el nombre antes de la petición HTTP; no es otro proxy por el que pase esa petición. Los servicios de alojamiento administrados pueden resolver gran parte de esto. Una plataforma propia tiene sentido si quieres aprender y mantener estas piezas.
 
 ### Comprobación: comprueba el punto de partida y el resultado que buscamos
@@ -80,6 +82,7 @@ COPY --from=build /app/dist/my-portfolio/browser /usr/share/nginx/html
 EXPOSE 80
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 CMD wget -qO- http://127.0.0.1/en/ || exit 1
 ~~~
+
 La primera etapa compila con Node; la final sirve los archivos con Nginx. Si tu proyecto tiene otro nombre de salida, sustituye `dist/my-portfolio/browser` por la carpeta real de la compilación. Las etiquetas de estas imágenes reciben actualizaciones: una etiqueta no garantiza resultados idénticos byte a byte en futuras compilaciones.
 
 Crea `nginx.conf`:
@@ -94,6 +97,7 @@ server {
   location / { try_files $uri $uri/index.html =404; }
 }
 ~~~
+
 Este sitio está prerenderizado: cada ruta válida tiene su index.html. Una ruta desconocida recibe un 404 real. Una SPA renderizada en el navegador necesitaría otro fallback; no copies ese comportamiento a este ejemplo.
 
 Crea `.dockerignore` para dejar dependencias locales, compilados y secretos fuera del contexto:
@@ -114,6 +118,7 @@ assets-originals
 docker build -t my-portfolio .
 docker run --name portfolio-example --rm -p 127.0.0.1:8080:80 my-portfolio
 ~~~
+
 Deja abierta la terminal y visita `http://localhost:8080/en/` desde otra ventana. Cuando termines, detén el contenedor con Ctrl+C.
 
 Nginx entrega los archivos de esta aplicación. Después, Traefik recibirá peticiones para varios dominios y elegirá sus contenedores: eso es un proxy inverso. Cloudflare será otro proxy inverso, fuera del servidor. Nginx no actúa como proxy inverso en esta configuración; lo haría si le configuraras un destino, por ejemplo una API.
@@ -160,6 +165,7 @@ jobs:
       - run: npm run test:content
       - run: npm run build
 ~~~
+
 Un workflow es un archivo de automatización. Su job `test` corre en una máquina limpia y sus pasos van en orden. Aquí instala las dependencias del lockfile, prueba la validación del contenido y compila el sitio.
 
 Sube una rama de trabajo y abre un PR a main. Deja que el workflow corra una vez. Después, en Settings → Rules → Rulesets de GitHub, crea un ruleset activo para main: exige PR, conversaciones de revisión resueltas y el check `test`; bloquea el borrado y el force push. Exige una aprobación humana si tienes otra persona que pueda revisar y comprueba la lista de bypass. Una insignia de estado no impide fusionar por sí sola.
@@ -227,12 +233,14 @@ En el servidor, mediante SSH, crea el directorio:
 ~~~bash
 sudo install -d -m 700 /data/coolify/proxy/certs
 ~~~
+
 Copia los dos archivos con scp usando tu cuenta SSH. En una instalación por defecto administrada como root, desde la carpeta local que los contiene:
 
 ~~~bash
 scp example-origin.pem root@<SERVER_IP>:/data/coolify/proxy/certs/example-origin.pem
 scp example-origin.key root@<SERVER_IP>:/data/coolify/proxy/certs/example-origin.key
 ~~~
+
 En el servidor, restringe la clave con `sudo chmod 600 /data/coolify/proxy/certs/example-origin.key`. Nunca la pongas en Git. En Coolify, Servers → tu servidor → Proxy → Dynamic Configurations, añade `portfolio-certificate.yaml`:
 
 ~~~yaml
@@ -241,6 +249,7 @@ tls:
     - certFile: /traefik/certs/example-origin.pem
       keyFile: /traefik/certs/example-origin.key
 ~~~
+
 Coolify monta ese directorio como /traefik/certs dentro del proxy. Guarda y revisa sus logs por si falla la carga. La [documentación de certificados propios](https://coolify.io/docs/core/networking/proxy/traefik/custom-ssl-certs) explica el montaje y la renovación.
 
 Selecciona **Full (strict)** como modo de cifrado de la zona. El navegador verifica el certificado público de Cloudflare; Cloudflare verifica por separado el Origin CA de Traefik. Los navegadores normalmente no confían en un Origin CA al conectarse directamente al servidor.
@@ -251,7 +260,7 @@ En este recurso nuevo todavía no se exige AOP. Si tu origen existente ya lo exi
 
 Activa Always Use HTTPS de Cloudflare para redirigir las visitas a HTTPS. El ejercicio usa Origin CA y no depende de abrir HTTP para un desafío de Let's Encrypt. Otra estrategia de certificados puede exigir reglas de firewall diferentes.
 
-### Comprobación: configura el dominio y https en las dos conexiones
+### Comprobación: configura el dominio y HTTPS en las dos conexiones
 
 1. `nslookup app.example.com` devuelve direcciones de Cloudflare.
 2. `curl -I https://app.example.com/en/` obtiene una respuesta correcta sin desactivar la verificación del certificado.
@@ -275,6 +284,7 @@ chmod 700 .
 openssl req -x509 -newkey rsa:4096 -sha256 -days 1825 -keyout aop-ca.key -out aop-ca.crt -subj "/CN=example.com Origin Pull CA" -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign,cRLSign"
 openssl req -new -newkey rsa:2048 -noenc -keyout aop-client.key -out aop-client.csr -subj "/CN=example.com Origin Pull Client"
 ~~~
+
 Elige una contraseña segura para la clave de la CA cuando se solicite. Crea `aop-client.ext` en esa carpeta:
 
 ~~~text
@@ -288,11 +298,13 @@ openssl x509 -req -in aop-client.csr -CA aop-ca.crt -CAkey aop-ca.key -CAcreates
 chmod 600 aop-ca.key aop-client.key
 openssl x509 -in aop-client.crt -noout -dates -issuer -subject
 ~~~
+
 En la pestaña Authenticated Origin Pulls de Cloudflare, sección **Zone-level**, sube `aop-client.crt` con `aop-client.key` y actívalo. Sube el certificado de cliente, no el de la CA. Conserva fuera del servidor la clave privada de la CA; al servidor solo llega su certificado público:
 
 ~~~bash
 scp aop-ca.crt root@<SERVER_IP>:/data/coolify/proxy/certs/aop-ca.crt
 ~~~
+
 Añade `portfolio-aop.yaml` a la configuración dinámica de Coolify:
 
 ~~~yaml
@@ -305,6 +317,7 @@ tls:
           - /traefik/certs/aop-ca.crt
         clientAuthType: RequireAndVerifyClientCert
 ~~~
+
 La opción `default` se aplica a los routers HTTPS que no seleccionan otra opción TLS. En este servidor dedicado de una sola zona, comprueba que los routers de aplicación, panel y webhook no la sobrescriben. Guarda, revisa los logs del proxy y verifica la aplicación antes de seguir. El certificado por zona debe estar activado en Cloudflare antes de que el origen lo exija.
 
 En un servidor compartido, prueba primero una opción con nombre en un router de ensayo y prepara cada zona antes de convertirla en default. Esa migración queda fuera de este ejercicio de una sola zona.
@@ -314,13 +327,14 @@ Prueba dos recorridos: la petición normal por Cloudflare debe seguir funcionand
 ~~~bash
 curl --resolve app.example.com:443:127.0.0.1 --cacert origin-ca-root.pem https://app.example.com/en/
 ~~~
+
 El fallo esperado es la exigencia del certificado de cliente, no un certificado de servidor sin confianza. Un fallo genérico de conexión no demuestra AOP; revisa los logs del proxy. El [procedimiento oficial de AOP](https://developers.cloudflare.com/ssl/origin-configuration/authenticated-origin-pull/set-up/zone-level/) explica la activación y las alertas de vencimiento.
 
 Finalmente, usa el firewall del proveedor del VPS para aceptar TCP 443 solo desde **todos los rangos IPv4 e IPv6 vigentes** de [Cloudflare IPs](https://www.cloudflare.com/ips/). Mantén SSH limitado a tu origen de administración, con una sesión y la consola del proveedor disponibles durante la prueba. Bloquea desde internet los mapeos directos de aplicaciones y los puertos de los paneles. En esta estrategia de certificados, el puerto público 80 puede quedar cerrado; las redirecciones HTTPS se resuelven en el borde.
 
 El firewall limita los orígenes de red y AOP limita los certificados de cliente. Registra el vencimiento y la renovación tanto de Origin CA como del cliente AOP. Prepara los archivos renovados y comprueba el recorrido válido antes de retirar los anteriores.
 
-### Comprobación: autentica a cloudflare en el origen y limita el firewall
+### Comprobación: autentica a Cloudflare en el origen y limita el firewall
 
 1. La página pública sigue funcionando por Cloudflare.
 2. Desde el servidor, una petición sin certificado de cliente llega a Traefik y falla por ese motivo.
@@ -359,6 +373,7 @@ http:
         servers:
           - url: http://coolify:8080
 ~~~
+
 La regla coincide solo con ese hostname, esa ruta exacta y el método POST. Exige la opción AOP. En la red Docker predeterminada de Coolify, el destino es `coolify:8080`; confirma que ambos contenedores comparten esa red privada con `docker inspect coolify` y `docker inspect coolify-proxy`. Si tu instalación difiere, usa su servicio y puerto privados reales.
 
 Deja el hostname hooks fuera de la aplicación Access del panel; si una aplicación Access más amplia lo incluye, acota esa política o excluye solo este hostname. Ningún otro router debe publicar el panel mediante hooks.
@@ -369,7 +384,7 @@ Usa el dominio de instancia como dirección privada del panel y comprueba que lo
 
 Cloudflare también filtra abuso en el borde. El plan Free incluye un conjunto limitado de reglas WAF administradas; los planes pagos amplían sus capacidades. Estos filtros complementan la validación de la aplicación y el mantenimiento del servidor.
 
-### Comprobación: protege el panel y expón solo el webhook de github
+### Comprobación: protege el panel y expón solo el webhook de GitHub
 
 1. En incógnito, admin exige Access; después de iniciar sesión, el panel funciona.
 2. `https://hooks.example.com/` y una ruta de webhook incorrecta nunca muestran el panel.
@@ -397,6 +412,7 @@ Visita: navegador → Cloudflare → firewall del proveedor → Traefik → Ngin
                   Full (strict) verifica el origen; AOP verifica al cliente en el origen
 Admin: navegador → comprobación de identidad en Access → panel protegido
 ~~~
+
 | Riesgo | Control y su límite |
 | --- | --- |
 | Acceso directo al origen | Firewall del proveedor; comprobar las dos familias IP y todos los puertos públicos |

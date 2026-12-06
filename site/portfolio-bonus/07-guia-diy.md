@@ -2,13 +2,23 @@
 
 > Esta versión pública conserva las explicaciones y omite fragmentos que reproducen o adaptan la plantilla comercial.
 
-Esta parte construye la guía DIY del portfolio. DIY viene del inglés *do it
-yourself*, «hazlo tú mismo». Es una versión corta de esta guía de construcción,
-en inglés y en español, para quien quiere convertir una plantilla en su propio
-portfolio y CV con Angular. Tiene ocho pasos, y cada uno dice qué cambiar, qué
-archivo abrir y cómo comprobar el resultado. La sección tiene además una segunda
-guía, más corta y con su propia página, para imprimir un CV a PDF desde HTML y
-CSS. El repositorio es el del portfolio
+Esta parte construye la sección DIY del portfolio. DIY viene del inglés
+*do it yourself*, «hazlo tú mismo». Reúne tres guías públicas en inglés y en
+español: un portfolio pequeño con Angular en ocho pasos, un CV en PDF desde HTML
+y CSS en cuatro, y una plataforma para publicarlo en ocho. Cada guía parte de
+requisitos explícitos, amplía el mismo ejemplo y comprueba el resultado antes
+de continuar.
+
+La guía de Angular construye el proyecto, el hero, los estilos, el contenido YAML
+validado, los dos idiomas, los proyectos Markdown, una imagen y el HTML estático.
+La del CV comienza con una fuente del sistema y una primera impresión manual.
+La de plataforma sigue el contenedor, el CI, Coolify, el dominio, los certificados,
+la protección del origen, el panel y el webhook hasta comprobar la entrega.
+Aquí seguimos la implementación de esa sección en el portfolio: sus componentes,
+su esquema de contenido y su navegación. Los fragmentos de esta página explican
+esa implementación, no el código del proyecto didáctico que construye el lector.
+
+El repositorio es el del portfolio
 de janioisacura.com, un sitio Angular con el contenido en Markdown y YAML,
 prerenderizado a HTML estático. Para seguir esta parte en tu proyecto necesitas
 una aplicación Angular con rutas y un paso que prepare el contenido antes de
@@ -43,10 +53,6 @@ entrada está debajo de la primera. La tercera, la
 contada en el sitio, vive en
 [janioisacura.com/en/diy/platform](https://janioisacura.com/en/diy/platform). Para verlas en local, `npm start` y
 abrir `/en/diy`, `/en/diy/cv-pdf` o `/en/diy/platform`.
-
-
-
-La revisión editorial convierte las guías públicas en recorridos reproducibles. La de Angular construye un ejemplo propio en ocho pasos: proyecto, hero completo, estilos, YAML y validación, idiomas, Markdown, imagen y compilación. Conserva los fragmentos anteriores y añade hero y languages. La del CV mantiene cuatro pasos y comienza con una fuente del sistema. La de plataforma ordena primero el contenedor y el CI, después el recurso, DNS y certificados, la protección del origen, el panel y el webhook, y la comprobación de entrega; cada paso tiene instrucciones y resultado esperado. Los fragmentos de implementación de esta página explican el componente y su esquema; no son el código del proyecto didáctico.
 
 **Qué vas a aprender:**
 
@@ -87,7 +93,7 @@ Fuente: `content/en/diy.yml`, `content/es/diy.yml`, `scripts/diy-content.mjs`,
 
 ### El problema que resuelve
 
-Una guía de seis pasos en dos idiomas es mucho texto, con bloques de código,
+Una guía de ocho pasos en dos idiomas es mucho texto, con bloques de código,
 listas de archivos y comprobaciones. Si ese texto vive dentro de los componentes,
 cambiar una frase obliga a tocar código, y nada impide que una versión tenga un
 paso menos que la otra. Hacía falta lo mismo que en el resto del sitio: el texto
@@ -208,7 +214,7 @@ export function checkSameDiy(diys, locales) {
   navegador recibe HTML ya hecho, sin descargar un conversor, y el texto está en
   la página prerenderizada.
 - **Las pruebas.** `diy-content.test.mjs` prueba cada regla con datos pequeños y,
-  al final, los archivos reales: seis pasos en los dos idiomas y el cierre en el
+  al final, los archivos reales: ocho pasos en los dos idiomas y el cierre en el
   Bonus público.
 
 ### Errores comunes
@@ -239,7 +245,7 @@ tipados y ya comprobados.
 **Respuesta:**
 
 Porque cada archivo puede ser válido por su cuenta y la pareja estar rota. Si el
-inglés tiene seis pasos y el español cinco, o un `id` distinto, el cambio de
+inglés tiene ocho pasos y el español siete, o un `id` distinto, el cambio de
 idioma lleva a un paso que no existe. Esa regla solo se ve mirando los dos
 archivos juntos.
 
@@ -272,7 +278,7 @@ Contacto. Rompía dos reglas del sitio: Contacto es siempre la última sección,
 todo lo que tiene página propia tiene también su entrada en la portada. Quien
 leía la portada de arriba abajo, siguiendo «Siguiente capítulo», nunca llegaba a
 la guía. Además, la página tenía que cargarse solo al visitarla: la portada no
-debe descargar seis pasos de texto.
+debe descargar los ocho pasos de texto.
 
 ### La decisión en este sitio
 
@@ -371,7 +377,7 @@ La página inserta el HTML de cada paso y declara sus estilos como globales:
   Ningún componente cambió para eso.
 - **Qué viaja en el paquete de la portada.** La entrada lee `DIY_TEASER`, cuatro
   textos por idioma. La ruta lee `DIY_LABELS` para la descripción. El módulo
-  generado con los seis pasos solo se importa dentro del *resolver* y de la
+  generado con los ocho pasos solo se importa dentro del *resolver* y de la
   página, que se cargan al visitar la guía.
 - **Por qué estilos globales.** Angular aísla los estilos de un componente
   agregando un atributo a cada elemento de su plantilla. El HTML que llega por
@@ -388,7 +394,7 @@ La página inserta el HTML de cada paso y declara sus estilos como globales:
 
 - **Poner la sección después de Contacto o solo en el menú.** El hilo de
   «Siguiente capítulo» se rompe y la lectura de la portada no llega a la guía.
-- **Importar `DIY` en la entrada o en las rutas.** La portada descargaría los seis
+- **Importar `DIY` en la entrada o en las rutas.** La portada descargaría los ocho
   pasos aunque nadie abra la guía.
 - **Estilos con el aislamiento normal para HTML de `[innerHTML]`.** Los bloques de
   código y las listas del Markdown quedarían sin estilo.
@@ -699,7 +705,7 @@ querer volver a ella. Si se hace, hay que avisarlo en el nombre del enlace y usa
 
 Porque las pruebas de reglas usan datos inventados y demuestran que la regla
 funciona, no que el contenido publicado la cumple. La prueba con los archivos
-reales fija lo que importa del producto: seis pasos en los dos idiomas y el
+reales fija lo que importa del producto: ocho pasos en los dos idiomas y el
 cierre en el Bonus público. Si alguien cambia la URL por error, falla en la
 integración continua y no en producción.
 
@@ -722,9 +728,10 @@ sus pruebas.
 
 La sección DIY nació con una sola guía, la del portfolio con Angular. Después
 llegó otra, más corta y de otro tema: cómo guardar un CV como HTML y CSS e
-imprimirlo a PDF con el navegador. Meterla como paso 7 de la guía de Angular
-mezclaba dos historias: quien quiere su CV en PDF no necesita los seis pasos de
-Angular, y quien sigue la guía de Angular no espera terminar imprimiendo un PDF.
+imprimirlo a PDF con el navegador. La guía de Angular tenía entonces seis pasos;
+añadir el CV como paso 7 mezclaba dos historias. Quien quiere su CV en PDF no
+necesita recorrer la guía de Angular, y quien sigue esa guía no espera terminar
+imprimiendo un PDF.
 Hacía falta que cada guía tuviera su página, su entrada en la portada y su lugar
 en el sitemap, sin copiar la página entera.
 
