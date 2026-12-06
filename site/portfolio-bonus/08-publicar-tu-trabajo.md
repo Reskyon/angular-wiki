@@ -1,919 +1,444 @@
 # Parte 8: Tu propia plataforma para mostrar tu trabajo
 
-Estás aprendiendo Angular, React o Vue, o quieres probar una librería nueva, y
-llega el momento de mostrarlo. No siempre puedes abrir tu computadora en una
-entrevista o una demo, y un enlace vale más que una captura. Existen servicios como Vercel,
-Netlify o GitHub Pages que publican tus pruebas gratis en pocos minutos, y para
-empezar son una gran opción. Pero ¿qué pasa si quieres dar un paso más y armar tu
-propia plataforma, con tus dominios, tus reglas de seguridad y tu forma de
-publicar? Esta parte explica cómo está armada la de este sitio, de punta a punta.
+Tu aplicación ya funciona en tu computadora. Vamos a publicarla en https://app.example.com y actualizarla desde GitHub. Primero probaremos el contenedor, después protegeremos el proceso de entrega, conectaremos Coolify, configuraremos el dominio y los certificados, y comprobaremos el resultado público. Cada paso se apoya en el anterior. El ejemplo usa el portfolio Angular estático de la primera guía; los nombres de dominio y servidor son marcadores.
 
-No vamos a explicar cómo se construye tu aplicación de frontend: aquí asumimos
-que ya la tienes, y usamos Angular como ejemplo. Lo que sigue explica cómo
-publicarla de forma segura y cómo proteger la calidad de lo que se publica.
-Aparecen muchas palabras nuevas (registro DNS, proxy inverso, Cloudflare,
-Traefik, Nginx, zona, AOP, GitHub App, ruleset, workflow), y cada una se explica
-la primera vez que aparece, con un ejemplo. Aquí se usa
-[Coolify](https://coolify.io/), un panel de despliegue de código abierto que se
-instala en tu propio servidor, pero la idea sirve con cualquier otro panel o
-hosting.
+**Proyecto de ejemplo:** una aplicación Angular estática llamada my-portfolio; sus fuentes y rutas se construyen en la [guía DIY](https://janioisacura.com/es/diy). Los comandos de esta parte se ejecutan en su raíz salvo que se indique otra carpeta. Este ejercicio usa un servidor dedicado y una sola zona; no cambia una infraestructura compartida existente.
 
-**Qué necesitas antes de empezar.** Fuera del proyecto, tres cosas: un dominio
-propio, una cuenta gratuita de Cloudflare que administre ese dominio y un
-servidor con Docker. Ese servidor suele ser un VPS (*Virtual Private Server*,
-una máquina alquilada en la nube con una IP fija), y en él se instala Coolify.
-Dentro del proyecto, la aplicación vive en un repositorio privado de GitHub, y
-el repositorio tiene que traer lo que el servidor necesita para construirla y
-servirla. El `Dockerfile` es la receta: le dice al servidor cómo compilar la
-aplicación y cómo dejarla corriendo en un contenedor, sin depender de lo que
-tengas instalado en tu máquina. El `nginx.conf` es la configuración del servidor
-web que entrega los archivos compilados dentro de ese contenedor. Para la
-calidad de la entrega hacen falta además los workflows de `.github/workflows/`,
-que comprueban cada cambio, la configuración de Prettier y ESLint
-(`.prettierrc` y `eslint.config.mjs`), que fija el formato y las reglas del
-código, y un `AGENTS.md` con las reglas del proyecto para los agentes de IA. El
-resto (los registros de Cloudflare, el recurso de Coolify y las reglas de GitHub)
-no vive en el repositorio: se configura en cada panel, y aquí se explica paso a
-paso. Los nombres de servidor y de dominio de los ejemplos son marcadores
-(`app.example.com`, `<SERVER_IP>`).
-
-**Sitio publicado:** [janioisacura.com](https://janioisacura.com/en/), con una
-vista previa privada para la rama `development`.
+**Sitio publicado:** [janioisacura.com](https://janioisacura.com/es/) utiliza estas clases de herramientas. La configuración didáctica de certificados que sigue es un ejemplo autocontenido; no es una transcripción de su infraestructura privada.
 
 **Qué vas a aprender:**
 
-- [Módulo P1](#módulo-p1-el-panorama-de-tu-computadora-a-internet): **El
-  panorama.** El camino completo, del código a la pantalla de quien visita, y por
-  qué armar tu plataforma en lugar de usar solo Vercel.
-- [Módulo P2](#módulo-p2-proxy-proxy-inverso-y-las-tres-piezas): **Proxy, proxy
-  inverso y las tres piezas.** Qué es un proxy, por qué aquí se usan proxies
-  inversos y qué hace cada uno: Cloudflare, Traefik y Nginx.
-- [Módulo P3](#módulo-p3-cloudflare-como-garita-de-seguridad): **Cloudflare como
-  garita de seguridad.** Zonas, las IP de Cloudflare, los certificados en las dos
-  direcciones, Access y los tokens, contados como el vigilante de un edificio.
-- [Módulo P4](#módulo-p4-el-dominio-y-el-dns): **El dominio y el DNS.** Qué es un
-  registro, por qué el subdominio usa un registro A y no AAAA, CNAME o TXT, qué
-  cambia la «nube naranja» y en qué orden se crea todo.
-- [Módulo P5](#módulo-p5-coolify-y-la-github-app-el-despliegue): **Coolify y la
-  GitHub App.** Cómo Coolify lee un repositorio privado, crea el recurso y
-  publica cada cambio de `main`: la parte de despliegue continuo.
-- [Módulo P6](#módulo-p6-la-calidad-de-la-entrega): **La calidad de la entrega.**
-  Formato y lint, reglas para los agentes de IA, un ruleset que obliga a pasar el
-  CI, PR creados y revisados con IA y una persona al final.
+- [Módulo P1](#módulo-p1-comprueba-el-punto-de-partida-y-el-resultado-que-buscamos): **Comprueba el punto de partida y el resultado que buscamos.** Requisitos comprobados, panel privado y ejercicio de una sola zona.
+- [Módulo P2](#módulo-p2-construye-y-prueba-el-contenedor-en-tu-computadora): **Construye y prueba el contenedor en tu computadora.** Dockerfile, rutas estáticas y exclusión de archivos privados.
+- [Módulo P3](#módulo-p3-exige-comprobaciones-antes-de-permitir-una-publicación): **Exige comprobaciones antes de permitir una publicación.** Pruebas reales y un check obligatorio antes de publicar.
+- [Módulo P4](#módulo-p4-conecta-el-repositorio-y-crea-el-recurso-de-aplicación): **Conecta el repositorio y crea el recurso de aplicación.** Permisos limitados, el recurso y su puerto interno.
+- [Módulo P5](#módulo-p5-configura-el-dominio-y-https-en-las-dos-conexiones): **Configura el dominio y HTTPS en las dos conexiones.** Registros con proxy, certificado de origen y Full (strict).
+- [Módulo P6](#módulo-p6-autentica-a-cloudflare-en-el-origen-y-limita-el-firewall): **Autentica a Cloudflare en el origen y limita el firewall.** AOP por zona, verificación del cliente y puertos públicos restringidos.
+- [Módulo P7](#módulo-p7-protege-el-panel-y-expón-solo-el-webhook-de-github): **Protege el panel y expón solo el webhook de GitHub.** Política del panel y webhook firmado sin exponer el dashboard.
+- [Módulo P8](#módulo-p8-publica-un-cambio-y-prueba-el-proceso-completo): **Publica un cambio y prueba el proceso completo.** Comprobar commit, contenido público, fallos y recuperación.
 
-Cada módulo sigue el mismo orden: el problema que resuelve, la decisión tomada en
-este sitio, el procedimiento, cómo funciona por dentro, errores comunes y
-preguntas de entrevista con su respuesta. Al final, una lista de
-[de qué te protege esta configuración](#de-qué-te-protege-esta-configuración) y
-un [diagrama del recorrido completo](#el-recorrido-completo-en-un-diagrama)
-juntan todas las piezas.
+Cada módulo parte de lo que ya funciona, introduce el siguiente problema, incluye los archivos o la configuración y termina con una comprobación. Las preguntas de repaso están al final del recorrido.
 
-Esta página es una parte de la guía [Cómo se construye este sitio](como-se-construye.md).
-La anterior es la [Parte 7: La guía DIY](07-guia-diy.md). Esta es, por ahora, la
-última parte.
+Esta parte pertenece a [Cómo se construye este sitio](como-se-construye.md). La anterior es [La guía DIY](07-guia-diy.md).
 
 ---
 
 <!-- study-guide:section:publish-p1-overview -->
-## Módulo P1: El panorama, de tu computadora a internet
+## Módulo P1: Comprueba el punto de partida y el resultado que buscamos
 
-La primera vez que se publica un sitio, a menudo se copian los archivos por FTP
-a una carpeta pública. Funciona, pero cada cambio es manual, nada comprueba que
-el código funcione y el servidor queda expuesto tal cual. Una plataforma propia
-resuelve las tres cosas: publica sola cada cambio aprobado, comprueba el código
-antes de aceptarlo y pone capas de seguridad entre internet y tu servidor.
+Este tutorial comienza con una aplicación que puedes compilar. Si seguiste la [guía de Angular](https://janioisacura.com/es/diy), usa esa misma carpeta `my-portfolio`. Para otra aplicación, adapta primero la ruta del resultado y el comando de pruebas.
 
-### Por qué no solo Vercel
+Necesitas Git, Node, Docker funcionando en tu computadora, un repositorio de GitHub con el código y package-lock.json, un dominio cuyos nameservers ya apunten a Cloudflare y un servidor Linux con Coolify instalado. Un VPS es una máquina virtual alquilada; su mantenimiento también exige tiempo y presupuesto.
 
-Vercel, Netlify y GitHub Pages hacen casi todo por ti: conectas el repositorio y
-cada push publica una versión nueva. Para una prueba o un proyecto personal son
-la opción más rápida, y sus planes gratuitos alcanzan de sobra. Armar tu
-plataforma tiene sentido cuando quieres otras cosas:
+Usa un servidor de pruebas dedicado y una sola zona Cloudflare para este ejercicio. Exigiremos certificados de cliente en su proxy. No apliques esta política global a un servidor compartido sin preparar cada zona: allí hace falta planificar la migración por separado.
 
-- **Varias aplicaciones en un mismo servidor**, cada una con su dominio, sin
-  depender de los límites de un plan gratuito.
-- **Control de la seguridad**: quién puede llegar al servidor, qué paneles
-  quedan privados y cómo se verifica cada conexión.
-- **Aprender cómo funciona por dentro** lo que esos servicios esconden. Es lo que
-  después te preguntan en una entrevista.
+Si no tienes Coolify, completa primero su [instalación autogestionada](https://coolify.io/docs/start-with-self-hosted) y crea el administrador inicial. Mantén fuera del acceso público los puertos 8000, 6001, 6002 y el panel de Traefik. Hasta proteger el dominio del panel, ábrelo mediante un túnel SSH:
 
-El costo es que el mantenimiento pasa a ser tuyo: actualizar el servidor,
-renovar credenciales y revisar que todo siga en pie.
+~~~bash
+ssh -N -L 8000:127.0.0.1:8000 <SSH_USER>@<SERVER_IP>
+~~~
+Sustituye los marcadores entre ángulos antes de ejecutar comandos. Deja abierta esa terminal y visita `http://localhost:8000`. Comprueba que el servidor y el proxy aparecen disponibles en Coolify.
 
-### El camino completo
+Usaremos `app.example.com` para la aplicación pública, `admin.example.com` para el panel y `hooks.example.com` para los eventos de GitHub. Configuraremos su [DNS y HTTPS](#módulo-p5-configura-el-dominio-y-https-en-las-dos-conexiones) después de crear el recurso de aplicación.
 
-Hay dos caminos que conviene separar desde el principio. El del **código**, que
-va de tu computadora al servidor, y el de la **petición**, que va del navegador
-de quien visita a tu aplicación:
+Hay dos recorridos diferentes:
 
-```
-Código:    tu rama ──► PR ──► CI ──► revisión ──► main ──► GitHub App avisa ──► Coolify construye y publica
+~~~text
+Código: rama → PR → comprobaciones → revisión → main → compilación en Coolify
+Visita: consulta DNS y, después, navegador → Cloudflare → Traefik → Nginx → archivos estáticos
+~~~
+El DNS resuelve el nombre antes de la petición HTTP; no es otro proxy por el que pase esa petición. Los servicios de alojamiento administrados pueden resolver gran parte de esto. Una plataforma propia tiene sentido si quieres aprender y mantener estas piezas.
 
-Petición:  navegador ──► DNS ──► Cloudflare ──► firewall ──► Traefik ──► Nginx ──► tu app de Angular
-```
+### Comprobación: comprueba el punto de partida y el resultado que buscamos
 
-Los módulos siguientes explican primero las piezas del camino de la petición
-(los proxies, Cloudflare y el DNS, en ese orden, porque cada una se apoya en la
-anterior) y después el camino del código (Coolify y la calidad de la entrega).
-
-### Errores comunes al pensar la plataforma
-
-- **Pensar que publicar es copiar archivos.** Publicar es un proceso: comprobar,
-  construir, reemplazar y poder volver atrás si algo falla.
-- **Empezar por el servidor.** Primero conviene tener la aplicación con su
-  `Dockerfile` funcionando en local. Si no compila en tu máquina, no va a
-  compilar en el servidor.
-- **Mezclar los dos caminos.** Un error 526 de Cloudflare es del camino de la
-  petición, y un check en rojo es del camino del código. Saber en cuál estás
-  acorta la búsqueda del problema.
-
-### Preguntas de entrevista sobre el panorama del despliegue
-
-#### 1. ¿Por qué armarías tu propia plataforma si existe Vercel?
-
-**Respuesta:**
-
-Para un proyecto suelto, no la armaría: Vercel es más rápido. La armo cuando
-quiero varias aplicaciones con sus dominios en un mismo servidor, control sobre
-la seguridad del origen y sobre cómo se publica, y entender lo que esos servicios
-hacen por mí. El precio es que el mantenimiento pasa a ser mío.
-
-#### 2. Resume en una frase cómo llega un cambio a producción en tu sitio.
-
-**Respuesta:**
-
-Abro un PR, el CI y una revisión lo comprueban y lo fusiono en `development`, el
-ambiente de desarrollo. Cuando el cambio llega a `main`, la GitHub App avisa a
-Coolify, que construye la imagen y reemplaza el contenedor.
+1. `npm run build` funciona y `docker version` informa de un servidor Docker activo.
+2. El repositorio contiene el código y el lockfile, sin credenciales.
+3. Cloudflare muestra la zona activa y puedes abrir Coolify por la conexión privada.
 
 <!-- /study-guide:section:publish-p1-overview -->
 
 ---
 
 <!-- study-guide:section:publish-p2-proxies -->
-## Módulo P2: Proxy, proxy inverso y las tres piezas
+## Módulo P2: Construye y prueba el contenedor en tu computadora
 
-Entre el navegador de quien visita y tu aplicación hay tres intermediarios:
-Cloudflare, Traefik y Nginx. Los tres son proxies, pero no del mismo tipo que el
-proxy que quizás conozcas de una oficina. Entender la diferencia evita una
-confusión muy común.
+La aplicación compila. Ahora empaquetaremos tanto su compilación como el servidor que entrega el resultado.
 
-### Qué es un proxy y para qué sirve
+Crea `Dockerfile` en la raíz del proyecto:
 
-Un proxy es un intermediario: recibe una petición en nombre de otro y la pasa.
-La pregunta clave es **a quién representa**.
+~~~dockerfile
+FROM node:22-alpine AS build
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY . .
+RUN npm run build
 
-- Un **proxy** (*forward proxy*) trabaja para el **cliente**. Sale a internet en
-  su nombre, y el sitio de destino ve al proxy, no a la persona. Es el proxy de una
-  empresa, que controla qué sitios pueden visitar sus empleados, o una VPN que
-  oculta tu ubicación. Oculta al **usuario**.
-- Un **proxy inverso** (*reverse proxy*) trabaja para el **servidor**. Recibe a
-  quien visita en su nombre y decide a qué servicio interno mandar cada petición.
-  Quien visita ve al proxy, no al servidor. Es como la recepción de un edificio.
-  Oculta y protege al **servidor**.
+FROM nginx:stable-alpine
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /app/dist/my-portfolio/browser /usr/share/nginx/html
+EXPOSE 80
+HEALTHCHECK --interval=30s --timeout=5s --retries=3 CMD wget -qO- http://127.0.0.1/en/ || exit 1
+~~~
+La primera etapa compila con Node; la final sirve los archivos con Nginx. Si tu proyecto tiene otro nombre de salida, sustituye `dist/my-portfolio/browser` por la carpeta real de la compilación. Las etiquetas de estas imágenes reciben actualizaciones: una etiqueta no garantiza resultados idénticos byte a byte en futuras compilaciones.
 
-```
-Proxy:          [Usuario] ──► [Proxy] ──► internet ──► [Sitio]        el sitio ve al proxy
-Proxy inverso:  [Usuario] ──► internet ──► [Proxy inverso] ──► [app]  el usuario ve al proxy
-```
+Crea `nginx.conf`:
 
-En esta plataforma, lo que se oculta es el servidor, así que los tres
-intermediarios son **proxies inversos**.
+~~~nginx
+server {
+  listen 80;
+  server_name _;
+  root /usr/share/nginx/html;
+  index index.html;
+  location = / { return 302 /en/; }
+  location / { try_files $uri $uri/index.html =404; }
+}
+~~~
+Este sitio está prerenderizado: cada ruta válida tiene su index.html. Una ruta desconocida recibe un 404 real. Una SPA renderizada en el navegador necesitaría otro fallback; no copies ese comportamiento a este ejemplo.
 
-### Las tres piezas
+Crea `.dockerignore` para dejar dependencias locales, compilados y secretos fuera del contexto:
 
-**Cloudflare** es la puerta de entrada pública, fuera de tu servidor. Hace de
-DNS, de proxy inverso global y de CDN (*Content Delivery Network*, una red de
-servidores repartidos por el mundo que guarda copias de tus archivos cerca de
-quien visita). Todo el tráfico pasa primero por su red, y ahí se filtran los
-ataques, se controla quién entra y se responden desde la caché los archivos que
-no cambian.
+~~~text
+node_modules
+dist
+.git
+.angular
+assets-originals
+.env
+.env.*
+*.key
+*.pem
+~~~
 
-**Traefik** es el proxy inverso que vive en tu servidor, y Coolify lo instala y
-configura por ti. Escucha en los puertos 80 y 443, lee el nombre que se pidió (el
-header `Host`) y manda la petición al contenedor de esa aplicación. También pide
-y renueva solo el certificado HTTPS de cada dominio a Let's Encrypt. Si conoces el
-router de Angular, la idea es parecida: en lugar de mandar una URL a un
-componente, manda un dominio a un contenedor.
+~~~bash
+docker build -t my-portfolio .
+docker run --name portfolio-example --rm -p 127.0.0.1:8080:80 my-portfolio
+~~~
+Deja abierta la terminal y visita `http://localhost:8080/en/` desde otra ventana. Cuando termines, detén el contenedor con Ctrl+C.
 
-**Nginx** es el servidor web que corre **dentro** del contenedor de cada
-aplicación, y entrega los archivos que generó `ng build`. En una SPA, cuando la
-ruta no existe como archivo, devuelve `index.html` para que el router de Angular
-la resuelva en el navegador. Este sitio está prerenderizado: cada ruta ya es un
-archivo HTML, y Nginx devuelve un 404 real para las que no existen. Si tu
-aplicación usa una API con clave, Nginx también puede hacer de proxy inverso en
-`/api/` y agregar la clave del lado del servidor, para que nunca llegue al
-navegador.
+Nginx entrega los archivos de esta aplicación. Después, Traefik recibirá peticiones para varios dominios y elegirá sus contenedores: eso es un proxy inverso. Cloudflare será otro proxy inverso, fuera del servidor. Nginx no actúa como proxy inverso en esta configuración; lo haría si le configuraras un destino, por ejemplo una API.
 
-```
-[Navegador] ──► [Cloudflare] ──► [Traefik] ──► [Nginx] ──► archivos de Angular
-                 en internet      en tu VPS    en el contenedor
-                 (todos)          (todas las   (una sola app)
-                                   apps)
-```
+Un proxy de salida representa a un cliente al hacer peticiones. En nuestro recorrido público usamos proxies inversos que representan al servidor.
 
-### Cómo funciona por dentro
+### Comprobación: construye y prueba el contenedor en tu computadora
 
-Cada proxy abre su propia conexión con el siguiente. Cloudflare abre una conexión
-HTTPS con Traefik, y Traefik le habla a Nginx por la red interna de Docker, en
-HTTP plano, porque ese tramo no sale de la máquina. Una consecuencia práctica: para
-Nginx, la petición viene de Traefik, no de quien visita. Si alguna vez necesitas
-la IP real (para limitar peticiones por persona, por ejemplo), está en headers
-como `CF-Connecting-IP` o `X-Forwarded-For`, y solo hay que creerles cuando vienen
-de un proxy conocido.
-
-### Errores comunes con los proxies
-
-- **Decir que Cloudflare «no es un proxy inverso porque oculta al servidor».** Es
-  justo al revés: ocultar al servidor es lo que hace un proxy inverso.
-- **Olvidar el puerto de Nginx en Coolify.** Traefik manda la petición al puerto
-  que declara la aplicación. Si Nginx escucha en el 80 y Coolify dice 3000, el
-  sitio responde 502 aunque el contenedor esté sano.
-- **Poner la clave de una API en `environment.ts`.** Todo lo que está en el bundle
-  lo puede leer cualquiera. La clave va en el proxy del servidor.
-
-### Preguntas de entrevista sobre proxies
-
-#### 1. ¿Qué diferencia hay entre un proxy y un proxy inverso?
-
-**Respuesta:**
-
-A quién representan. El proxy trabaja para el cliente y oculta al usuario frente a
-los sitios que visita. El proxy inverso trabaja para el servidor: recibe las
-peticiones, oculta qué hay detrás y decide a qué servicio interno mandar cada una.
-
-#### 2. Tienes Cloudflare, Traefik y Nginx. ¿Por qué tres y no uno?
-
-**Respuesta:**
-
-Porque cada uno trabaja en un nivel distinto. Cloudflare protege y acelera en
-internet, antes de que la petición llegue a mi servidor. Traefik reparte entre
-todas las aplicaciones de ese servidor según el dominio. Nginx sirve los archivos
-de una sola aplicación dentro de su contenedor. Sin Cloudflare pierdo la
-protección del borde. Sin Traefik, cada aplicación necesitaría su propio puerto
-público.
+1. Abre `/en/` y `/es/projects/first-project/` por el puerto 8080 y recarga ambas.
+2. `curl -I http://localhost:8080/not-a-page` devuelve 404.
+3. La aplicación carga con el servidor de desarrollo detenido.
 
 <!-- /study-guide:section:publish-p2-proxies -->
 
 ---
 
-<!-- study-guide:section:publish-p3-cloudflare -->
-## Módulo P3: Cloudflare como garita de seguridad
+<!-- study-guide:section:publish-p3-quality -->
+## Módulo P3: Exige comprobaciones antes de permitir una publicación
 
-Cloudflare se entiende mejor como la seguridad de un edificio de oficinas. Tu
-servidor es el edificio, Traefik es la recepción que sabe en qué piso está cada
-empresa, y cada contenedor es una oficina. Cloudflare es la empresa de seguridad
-que controla quién llega a la puerta. Pero la puerta también necesita su propio
-vigilante, porque no todos los que dicen venir de la empresa de seguridad vienen
-de verdad.
+El contenedor funciona. Antes de conectar el despliegue automático, impide que un cambio sin comprobar llegue a la rama de publicación.
 
-### Las zonas: la cuenta de tu edificio
+La guía de Angular creó `npm run test:content`. Para otra aplicación, sustituye ese comando por sus pruebas reales; no añadas scripts de lint o pruebas que no existan para hacer coincidir el ejemplo. Crea `.github/workflows/checks.yml`:
 
-Una **zona** es un dominio completo que Cloudflare administra: `example.com`, con
-todos sus subdominios, sus registros DNS (las líneas de la libreta de direcciones
-que explica el [módulo sobre el DNS](#módulo-p4-el-dominio-y-el-dns), a
-continuación) y sus reglas. En la analogía, la zona es
-el contrato de tu edificio con la empresa de seguridad. Las reglas de quién puede
-entrar, cómo se verifican los certificados y qué paneles quedan privados se
-configuran **por zona**. Si tienes tres dominios, tienes tres zonas, y cada una
-necesita sus reglas.
+~~~yaml
+name: Checks
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run test:content
+      - run: npm run build
+~~~
+Un workflow es un archivo de automatización. Su job `test` corre en una máquina limpia y sus pasos van en orden. Aquí instala las dependencias del lockfile, prueba la validación del contenido y compila el sitio.
 
-### El vigilante y la libreta: el firewall
+Sube una rama de trabajo y abre un PR a main. Deja que el workflow corra una vez. Después, en Settings → Rules → Rulesets de GitHub, crea un ruleset activo para main: exige PR, conversaciones de revisión resueltas y el check `test`; bloquea el borrado y el force push. Exige una aprobación humana si tienes otra persona que pueda revisar y comprueba la lista de bypass. Una insignia de estado no impide fusionar por sí sola.
 
-Llega una persona a la garita y dice: «Hola, trabajo en Cloudflare, vengo a
-revisar el piso 4». El vigilante abre su libreta y comprueba que esa persona viene
-de una dirección de Cloudflare. Esa libreta es la lista de IP que Cloudflare
-publica en `cloudflare.com/ips`, y el vigilante es el **firewall** del servidor:
-solo acepta conexiones a los puertos 80 y 443 que vengan de esas IP.
+Haz una modificación temporal e inocua que falle en una prueba del PR, comprueba que la fusión queda bloqueada y corrígela. Revisa el diff antes de fusionar. Así tendrás el control preparado antes del despliegue automático.
 
-Es un buen primer filtro: quien encontró la IP de tu servidor y quiere entrar
-directo, sin pasar por Cloudflare, se queda afuera. Pero tiene un límite. Las IP
-de Cloudflare son las mismas para **todos** sus clientes. Alguien con su propia
-cuenta de Cloudflare puede crear una zona suya, apuntarla a tu IP, y su tráfico
-saldría de una IP de la libreta. Para el vigilante, es «de los nuestros».
+Prettier, ESLint y un escáner de seguridad añaden otras comprobaciones cuando se configuran. `AGENTS.md` puede guardar reglas para un asistente de IA; es una guía, no una garantía ejecutable. Las skills y las revisiones con IA ayudan, mientras una persona sigue siendo responsable de lo que se fusiona.
 
-### La credencial: los certificados en las dos direcciones
+### Comprobación: exige comprobaciones antes de permitir una publicación
 
-Por eso el vigilante pide algo más: «muéstrame tu credencial». En una conexión
-HTTPS hay dos verificaciones posibles, una en cada dirección:
+1. El PR muestra el check `test`.
+2. Una prueba fallida impide fusionar a una cuenta sin bypass.
+3. Restaura la prueba y comprueba que pasa; el ruleset está activo para main.
 
-```
-Full (strict):  Cloudflare ──"muéstrame tu certificado"──► tu servidor
-AOP (mTLS):     Cloudflare ◄──"muéstrame el tuyo"─────────  tu servidor
-```
-
-- **Full (strict)** es el modo SSL de la zona en que Cloudflare verifica el
-  certificado de **tu servidor**. Así Cloudflare sabe que habla con el edificio
-  correcto y no con un impostor. El modo *Full* a secas acepta cualquier
-  certificado, incluso uno falso, así que conviene *Full (strict)*.
-- **Authenticated Origin Pulls** (AOP) hace lo contrario: **tu servidor** verifica
-  el certificado de Cloudflare. Es TLS mutuo (*mTLS*): las dos partes muestran
-  credencial. En este sitio lo exige Traefik, que corta toda conexión HTTPS sin
-  esa credencial.
-
-AOP tiene dos variantes, y la diferencia es la de tu analogía:
-
-- **Con el certificado global**, la credencial es la de cualquier empleado de
-  Cloudflare. Prueba «trabajo en Cloudflare», que la libreta ya decía.
-- **Con un certificado propio por zona**, firmado por una autoridad certificadora
-  (CA) que creaste tú y que nadie más tiene, la credencial lleva un número de
-  legajo que está en **tu** lista. Prueba «vengo por la zona de este edificio». El
-  atacante con su propia zona no puede mostrarla.
-
-Este sitio usa la variante por zona. Su costo es que las dos mitades dependen una
-de la otra: si la credencial vence o se apaga en una zona, Traefik rechaza a
-Cloudflare y todos los sitios de esa zona dejan de responder. Hay que anotar la
-fecha de vencimiento y vigilarla. Por la misma razón, la credencial se activa en
-la zona **antes** de crear el primer subdominio, como explica el módulo
-siguiente.
-
-### Access: la recepción con lista de invitados
-
-Algunos pisos no son para el público: el panel de Coolify o la vista previa de
-`development`. Para esos está **Cloudflare Access**, un control que pide iniciar
-sesión **antes** de dejar pasar la petición. Quien no está en la lista de
-invitados ve la pantalla de login de Access, nunca la aplicación.
-
-Access vive en el borde de Cloudflare, no en tu servidor, y es una regla de tu
-zona. Por eso la credencial por zona importa: quien llega por la zona de otra
-cuenta nunca pasó por tu Access. Una segunda defensa posible es que el servidor
-valide el JWT (un pase firmado) que Access agrega en el header
-`Cf-Access-Jwt-Assertion` a cada petición que dejó pasar.
-
-### Los tokens: llaves para programas
-
-Una persona entra a Access con su correo y un código. Un programa no puede hacer
-eso, así que usa una llave. En esta plataforma aparecen dos clases:
-
-- **Service tokens de Access.** Un par de headers (`CF-Access-Client-Id` y
-  `CF-Access-Client-Secret`) que dejan pasar a un programa por una sola puerta,
-  por ejemplo un workflow que le pide a Coolify un despliegue. Cada uno abre una
-  puerta, vence y se revoca sin afectar a los demás.
-- **Tokens de la API de Cloudflare.** Permiten cambiar la configuración de una
-  cuenta o zona desde un script. Se crean con el permiso mínimo, para una sola
-  tarea, y se borran al terminar. Por ejemplo, un token que solo puede editar los
-  certificados, para activar AOP.
-
-Ninguno de estos valores va en el repositorio ni en la wiki: se guardan como
-secretos en el servicio que los usa.
-
-### Lo demás que filtra Cloudflare
-
-En el borde, antes de llegar a tu servidor, Cloudflare también absorbe los
-ataques de denegación de servicio distribuidos (DDoS, miles de máquinas
-saturando un sitio), aplica reglas de límite de peticiones por IP (*rate
-limiting*) y, en los planes pagos, un WAF (*Web Application Firewall*) que mira
-el contenido de cada petición. El plan gratuito incluye la protección DDoS y una
-regla de límite de peticiones.
-
-### Errores comunes con Cloudflare
-
-- **Creer que Cloudflare protege el servidor.** Protege el camino que pasa por
-  Cloudflare. El servidor se protege aparte: firewall, credencial por zona o un
-  túnel.
-- **Confundir Full (strict) con AOP.** Full (strict) verifica al servidor. AOP
-  verifica a Cloudflare. Uno no implica el otro.
-- **Encender el AOP global y darlo por resuelto.** Solo prueba que la petición
-  viene de Cloudflare, de cualquier cuenta.
-- **Dejar el modo SSL en automático.** Cloudflare puede elegir *Full* sin
-  verificar, y nadie se entera.
-
-### Preguntas de entrevista sobre Cloudflare
-
-#### 1. Tu servidor solo acepta las IP de Cloudflare. ¿Está protegido contra quien se salta tu Access?
-
-**Respuesta:**
-
-No del todo. Las IP de Cloudflare las comparten todos sus clientes, así que alguien
-con su propia zona apuntada a mi IP pasa el firewall sin pasar por mi Access. Lo
-cierro con Authenticated Origin Pulls con un certificado propio de mi zona,
-validando en el origen el JWT de Access, o con un túnel que no deja puertos
-abiertos.
-
-#### 2. ¿Qué diferencia hay entre Full (strict) y Authenticated Origin Pulls?
-
-**Respuesta:**
-
-La dirección. Con Full (strict), Cloudflare verifica el certificado de mi servidor.
-Con AOP, mi servidor verifica el certificado de Cloudflare. Para que el servidor
-rechace a quien no sea Cloudflare hace falta AOP, configurado en los dos lados.
-
-#### 3. ¿Cómo hace un programa para pasar por Cloudflare Access?
-
-**Respuesta:**
-
-Con un service token: dos headers que funcionan como llave para una sola
-aplicación de Access. Se crea con vencimiento, se guarda como secreto en el
-servicio que lo usa y se revoca sin tocar las demás llaves.
-
-<!-- /study-guide:section:publish-p3-cloudflare -->
+<!-- /study-guide:section:publish-p3-quality -->
 
 ---
 
-<!-- study-guide:section:publish-p4-dns -->
-## Módulo P4: El dominio y el DNS
+<!-- study-guide:section:publish-p4-coolify -->
+## Módulo P4: Conecta el repositorio y crea el recurso de aplicación
 
-Tienes el dominio `example.com` y quieres que `app.example.com` muestre tu
-aplicación. El navegador no sabe dónde está ese nombre: necesita una dirección
-IP, el número que identifica a una máquina en internet. El DNS (*Domain Name
-System*) es la libreta de direcciones que traduce nombres a números. En este
-caso, el número es la IP de tu servidor o VPS.
+Los cambios ya se comprueban antes de main. Conecta Coolify al repositorio sin darle acceso a todos tus proyectos.
 
-### Qué es un registro
+En Coolify abre Sources → Add → GitHub App. Sigue el registro en GitHub, instala la aplicación en tu cuenta u organización y selecciona solo el repositorio que vas a publicar. De vuelta en Coolify, comprueba que aparece entre los repositorios de esa fuente.
 
-Un registro DNS es una línea de esa libreta. Dice: «para este nombre, la
-dirección es esta». Cada registro tiene un **tipo**, que indica qué clase de
-respuesta guarda:
+Crea un proyecto y una aplicación nueva desde esa GitHub App. Elige el servidor y el destino Docker:
 
-| Tipo | Qué guarda | Ejemplo |
-| --- | --- | --- |
-| **A** | Una dirección IPv4 (cuatro números) | `app` → `<SERVER_IP>` |
-| **AAAA** | Una dirección IPv6 (la versión nueva, más larga) | `app` → `2001:db8::1` |
-| **CNAME** | Otro nombre: «pregúntale a ese» | `www` → `example.com` |
-| **TXT** | Texto libre, para verificaciones | La prueba de que el dominio es tuyo para Google o Let's Encrypt |
-| **MX** | El servidor que recibe el correo del dominio | `example.com` → el servidor de correo |
-| **CAA** | Qué autoridades pueden emitir certificados para el dominio | Solo Let's Encrypt y las de Cloudflare |
-
-Las cuatro letras de AAAA no son un error: el nombre dice que la dirección es
-cuatro veces más larga que la de un registro A.
-
-### La decisión: un registro A con proxy
-
-Cada subdominio de este sitio es un **registro A que apunta a la IPv4 del
-servidor, con el proxy de Cloudflare activado** (la nube naranja del panel).
-
-- **A y no CNAME**, porque el subdominio apunta a una máquina con una IP fija, no
-  a otro nombre. Un CNAME tiene sentido cuando el destino es un nombre que
-  administra otro, como el que te da Vercel para tu proyecto.
-- **A y no AAAA**, porque con el proxy activado Cloudflare atiende a quien visita
-  tanto por IPv4 como por IPv6, aunque tu servidor solo tenga el registro A. Si
-  tu servidor tiene IPv6 y quieres que Cloudflare le hable por esa vía, puedes
-  agregar también el AAAA: no se excluyen.
-- **No TXT**, porque un TXT no lleva a ningún lado: solo guarda texto que alguien
-  lee para comprobar algo. Por ejemplo, Let's Encrypt puede pedirte un TXT en
-  `_acme-challenge.app.example.com` para probar que el dominio es tuyo.
-
-### Qué cambia la nube naranja
-
-Cuando agregas un registro A, AAAA o CNAME en el panel de Cloudflare, el
-formulario muestra un interruptor llamado *Proxy status*, con el dibujo de una
-nube. Encendido, la nube es naranja y dice *Proxied*: el tráfico pasa por
-Cloudflare. Apagado, la nube es gris y dice *DNS only*: Cloudflare solo responde
-la dirección, como cualquier otro DNS. El mismo dibujo aparece en la lista de
-registros, así que de un vistazo se ve cuáles pasan por Cloudflare.
-
-Sin el proxy (nube gris), el DNS responde con la IP real de tu servidor, y
-cualquiera puede hablarle directamente. Con el proxy (nube naranja), el DNS
-responde con una IP de Cloudflare. Quien visita habla con Cloudflare, y
-Cloudflare habla con tu servidor:
-
-```
-Nube gris:     app.example.com ──► <SERVER_IP>        quien visita ve tu servidor
-Nube naranja:  app.example.com ──► IP de Cloudflare   quien visita ve a Cloudflare
-```
-
-Por eso todo registro que apunta al servidor va con proxy. Con uno solo sin
-proxy, tu IP queda publicada en el DNS, y quien la encuentre puede saltarse todo
-lo que Cloudflare filtra.
-
-### El orden importa: primero la credencial, después el registro
-
-En el [módulo sobre Cloudflare como garita](#módulo-p3-cloudflare-como-garita-de-seguridad)
-viste que el servidor puede exigirle a Cloudflare una credencial propia de tu
-zona (AOP por zona) y cortar toda conexión que no la traiga. Esa credencial la
-presenta Cloudflare solo si la zona la tiene activada. Y el registro con proxy es
-lo que hace que Cloudflare empiece a llevar visitas a tu servidor.
-
-Pasa lo mismo que en el código cuando usas una variable antes de declararla. Si
-creas el registro con proxy en una zona que todavía no tiene AOP, Cloudflare
-llega al servidor sin credencial, Traefik corta la conexión y quien visita ve un
-error de Cloudflare (520 o 525) en lugar de tu sitio. Y si después apagas AOP o la
-credencial vence, pasa lo mismo con **todos** los sitios de esa zona a la vez.
-
-Por eso el orden es:
-
-1. Activar AOP en la zona: subir el certificado de cliente y encender la opción
-   por zona.
-2. Crear el registro con proxy.
-3. Crear el recurso en Coolify con ese dominio (lo explica el módulo siguiente).
-
-Si tu servidor no exige la credencial de Cloudflare, el primer paso no hace falta
-y el orden de los otros dos no rompe nada. Pero conviene decidirlo antes del
-primer registro: activar AOP después obliga a hacerlo en todas las zonas que ya
-apuntan al servidor al mismo tiempo, o alguna se cae.
-
-### Cómo se crea el subdominio
-
-1. Si el servidor exige la credencial por zona, comprueba que la zona ya la tiene
-   activada (*SSL/TLS → Origin Server → Authenticated Origin Pulls*).
-2. En Cloudflare, abre la zona del dominio y entra en *DNS → Records*.
-3. Agrega un registro de tipo **A**, nombre `app`, contenido `<SERVER_IP>`.
-4. Deja el proxy activado (nube naranja) y guarda.
-5. Comprueba que el nombre responde con una IP de Cloudflare y no con la tuya:
-   `nslookup app.example.com`.
-
-### Errores comunes con el DNS
-
-- **Crear el registro con la nube gris «para probar».** La IP queda en el DNS
-  público y en los historiales que guardan algunos servicios.
-- **Crear el registro antes de activar AOP en la zona.** El servidor rechaza a
-  Cloudflare y el sitio responde con un error de Cloudflare.
-- **Usar CNAME hacia una IP.** Un CNAME solo apunta a nombres. Para una IP va un A
-  o un AAAA.
-- **Esperar que el cambio sea instantáneo en todos lados.** Las respuestas del DNS
-  se guardan un tiempo en caché (el TTL). Un cambio puede tardar unos minutos en
-  verse.
-
-### Preguntas de entrevista sobre el DNS
-
-#### 1. ¿Qué diferencia hay entre un registro A y un CNAME?
-
-**Respuesta:**
-
-El A responde con una dirección IPv4. El CNAME responde con otro nombre, y el
-navegador tiene que volver a preguntar por ese nombre. Uso A cuando el destino es
-mi servidor, con su IP fija, y CNAME cuando el destino es un nombre que administra
-otro, como el de un hosting.
-
-#### 2. ¿Para qué sirve un registro TXT si no apunta a ningún lado?
-
-**Respuesta:**
-
-Para demostrar algo. Un servicio te pide que publiques un texto en tu DNS, lo lee
-y así comprueba que controlas el dominio. Lo usan Let's Encrypt, los proveedores
-de correo y las herramientas de búsqueda.
-
-#### 3. ¿Por qué todos los registros del servidor llevan el proxy de Cloudflare?
-
-**Respuesta:**
-
-Porque con el proxy el DNS responde con una IP de Cloudflare y la del servidor
-no aparece en ningún lado. Basta un registro sin proxy para publicar la IP real, y
-con ella cualquiera puede ir directo al servidor y saltarse los filtros de
-Cloudflare.
-
-<!-- /study-guide:section:publish-p4-dns -->
-
----
-
-<!-- study-guide:section:publish-p5-coolify -->
-## Módulo P5: Coolify y la GitHub App, el despliegue
-
-Ya hay un dominio que apunta al servidor y capas que lo protegen. Falta lo
-principal: que el código del repositorio llegue al servidor como una aplicación
-en marcha, y que cada cambio aprobado se publique solo. Esa es la parte de
-despliegue (CD) de la plataforma, y en este sitio la hace Coolify.
-
-### Qué es Coolify
-
-Coolify es un panel de código abierto que se instala en tu propio servidor y hace
-lo que hacen Vercel o Netlify: clona el repositorio, construye la aplicación, la
-pone en marcha en un contenedor de Docker y la publica en su dominio. También
-instala Traefik y le dice qué dominio va a qué contenedor. La diferencia con un
-servicio administrado es que el panel corre en tu máquina, así que el panel
-también hay que protegerlo: en este sitio solo se abre detrás de Cloudflare
-Access.
-
-### La GitHub App: la llave del repositorio privado
-
-El repositorio es privado, así que Coolify necesita permiso para leerlo. Ese
-permiso es una **GitHub App**: una aplicación registrada en tu cuenta u
-organización de GitHub, con permisos acotados (leer el código de los repositorios
-que elijas) y un **webhook**, una llamada HTTP que GitHub hace sola cuando pasa
-algo, como un push.
-
-Se crea desde Coolify:
-
-1. En Coolify, entra en *Sources* y agrega una **GitHub App**.
-2. Coolify arma los datos de la aplicación y te lleva a GitHub para registrarla
-   en tu cuenta u organización.
-3. En GitHub, **instala** la aplicación y elige solo los repositorios que Coolify
-   tiene que leer.
-4. De vuelta en Coolify, la fuente aparece conectada y sus repositorios ya se
-   pueden elegir al crear un recurso.
-
-El webhook tiene que poder llegar a Coolify desde internet. Si el panel está
-detrás de Access, GitHub no puede iniciar sesión: hace falta una dirección pública
-que deje pasar **solo** la ruta del webhook y rechace todo lo demás. En este
-sitio es un subdominio propio, con una regla de Traefik que abre únicamente esa
-ruta.
-
-### Crear el recurso
-
-Con la fuente conectada, la aplicación se crea en pocos campos. Casi todos los
-errores vienen de dejar uno con su valor por defecto:
-
-| Campo en Coolify | Valor | Por qué |
-| --- | --- | --- |
-| Fuente y repositorio | La GitHub App y el repositorio privado | Es la llave del paso anterior |
-| Rama | `main` para producción, `development` para la vista previa | Cada push a esa rama redespliega |
-| *Build pack* | **Dockerfile** | Usa tu `Dockerfile` y fija la versión de Node, en lugar de adivinar |
-| *Ports Exposes* | **80** | El puerto de Nginx dentro del contenedor. Con el 3000 que propone Coolify, el sitio da 502 |
-| Dominio | `https://app.example.com`, **con** `https://` | Con `http://`, Coolify no pide certificado y Cloudflare, en Full (strict), responde 526 |
-
-El `Dockerfile` de este sitio tiene dos etapas: una con Node, que instala y
-compila, y otra con Nginx, que solo copia el resultado y lo sirve. La imagen final
-no lleva Node ni el código fuente, solo los archivos compilados.
-
-### Qué pasa en cada push a main
-
-```
-push a main
-    │
-    ▼
-GitHub avisa por el webhook de la GitHub App
-    │
-    ▼
-Coolify clona el repositorio y construye la imagen con el Dockerfile
-    │ falla ──► descarta la versión nueva, la anterior sigue en línea
-    ▼
-arranca el contenedor nuevo ──► Traefik le pasa el tráfico ──► se apaga el viejo
-```
-
-La rama `development` tiene su propio recurso, con el mismo mecanismo, en un
-subdominio de vista previa protegido con Access. Así se revisa el sitio publicado
-antes de promoverlo a `main`.
-
-Un detalle importante: **Coolify no espera al CI**. Publica lo que llega a la
-rama. Lo que protege la producción es que a `main` solo se llega por un PR con los
-checks en verde, y eso lo garantiza el ruleset del
-[módulo sobre la calidad de la entrega](#módulo-p6-la-calidad-de-la-entrega). Por
-eso, técnicamente, Coolify hace despliegue continuo (publica solo cada cambio de
-`main`), pero el flujo completo funciona como entrega continua: el paso humano es
-fusionar la promoción.
-
-### Errores comunes con Coolify
-
-- **Usar el *build pack* automático.** Puede instalar una versión de Node más
-  vieja que la que pide tu Angular, y el build se corta.
-- **Escribir el dominio sin `https://`.** El sitio queda sin certificado y
-  Cloudflare responde 526.
-- **Dar a la GitHub App acceso a todos los repositorios.** Basta con los que
-  Coolify publica.
-- **Dejar el webhook detrás de Access.** GitHub no puede iniciar sesión, los
-  pushes no llegan y nada se redespliega, sin ningún error visible.
-
-### Preguntas de entrevista sobre el despliegue
-
-#### 1. ¿Cómo lee Coolify un repositorio privado?
-
-**Respuesta:**
-
-Con una GitHub App instalada en la organización, con permiso de lectura solo sobre
-los repositorios que publica. La misma aplicación tiene un webhook: cuando hay un
-push, GitHub avisa a Coolify y empieza el despliegue.
-
-#### 2. ¿Qué pasa si el build falla en el servidor?
-
-**Respuesta:**
-
-Coolify descarta la versión nueva y la anterior sigue en línea. El sitio no se
-cae, pero el cambio no se publica hasta corregir el error y volver a desplegar.
-
-#### 3. ¿Tu CI frena una publicación rota?
-
-**Respuesta:**
-
-No directamente: Coolify publica lo que llega a `main` sin mirar el CI. Lo que la
-frena es el ruleset: a `main` solo se llega por un PR, y el PR no se puede
-fusionar sin el check de pruebas en verde.
-
-<!-- /study-guide:section:publish-p5-coolify -->
-
----
-
-<!-- study-guide:section:publish-p6-quality -->
-## Módulo P6: La calidad de la entrega
-
-Ya tienes una aplicación desplegada y segura, y cada cambio de `main` se publica
-solo. Eso también significa que un error llega a producción igual de rápido. Este
-módulo explica las capas que comprueban el código antes de que llegue a `main`,
-sobre todo cuando parte de ese código lo escribe un agente de IA. Cada capa hace
-algo que la anterior no puede:
-
-```
-Reglas para       Formato y lint     CI obligatorio       Revisión con IA     Revisión humana
-los agentes  ──►  en tu máquina ──►  en cada PR      ──►  en el PR       ──►  y auditoría
-(guía)            (feedback rápido)  (bloquea el merge)   (segunda mirada)    (criterio)
-```
-
-### Formato y lint: las reglas que se comprueban solas
-
-**Prettier** formatea el código siempre igual: comillas, sangría, saltos de
-línea. Así una revisión discute ideas y no espacios. **ESLint** revisa reglas del
-código, como prohibir el punto y coma o un patrón que el equipo decidió no usar.
-En este repositorio, `npm run format` aplica Prettier y `npm run lint` corre
-ESLint. El CI corre el lint en cada PR. Prettier todavía se aplica a mano.
-
-### Reglas para los agentes: una sola fuente de verdad
-
-Un agente de IA escribe mejor código cuando conoce las reglas del proyecto. Esas
-reglas van en un archivo del repositorio que el agente lee al empezar:
-`AGENTS.md`. Si trabajas con más de un agente, como Claude Code y Codex, no
-conviene tener un archivo distinto para cada uno: se contradicen con el tiempo.
-Lo que funciona es una sola fuente, `AGENTS.md`, y un puntero para el agente que
-busca otro nombre: el `CLAUDE.md` de este repositorio solo contiene `@AGENTS.md`.
-
-Herramientas como [graphify](https://github.com/Graphify-Labs/graphify), que
-convierte el repositorio en un grafo de relaciones que el agente puede consultar,
-le dan más contexto sin leer todo el código. Otras, como la skill `ponytail`, le
-piden la solución más chica que resuelve la tarea, para que no agregue código que
-nadie pidió.
-
-Una instrucción escrita es una guía, no una garantía: el agente puede saltársela
-en una tarea larga. Por eso las reglas importantes también se comprueban con
-lint y con el CI.
-
-### El ruleset: la regla que no se puede saltar
-
-Un **ruleset** es un conjunto de reglas de GitHub para una rama. Dice «a `main`
-no se llega de cualquier manera». En este repositorio, las ramas `main` y
-`development` tienen estas reglas:
-
-- **No se puede empujar directo:** todo cambio entra por un PR.
-- **No se puede borrar la rama ni reescribir su historia** (*force push*).
-- **Los comentarios de revisión tienen que estar resueltos** antes de fusionar.
-- **Los checks obligatorios tienen que estar en verde:** `test` en las dos ramas,
-  y en `main` también `verify-source-branch`, que comprueba que el PR venga de
-  `development`, `release/*` o `hotfix/*`.
-
-Se configura en *Settings → Rules → Rulesets → New branch ruleset*: se eligen las
-ramas, se marca *Require a pull request before merging* y *Require status checks
-to pass*, y se agregan los checks por su nombre. Un detalle: un check obligatorio
-que ningún workflow produce deja los PR esperando para siempre. Conviene que el
-workflow corra al menos una vez antes de exigirlo.
-
-### El CI: workflows, jobs y steps
-
-Los checks los produce **GitHub Actions**, el servicio de GitHub que ejecuta
-tareas automáticas cuando pasa algo en el repositorio. Cada tarea se describe en
-un **workflow**, un archivo YAML dentro de `.github/workflows/`. Cada PR dispara
-los workflows que escuchan ese evento, y cada uno corre por su cuenta:
-
-```
-tests.yml (workflow)
-└── job: test            ← una máquina virtual, aparece como el check "test"
-    ├── step: checkout
-    ├── step: setup-node
-    ├── step: npm ci
-    ├── step: npm test
-    ├── step: npm run lint
-    └── step: npm run build
-```
-
-Los workflows corren en paralelo, los jobs de un workflow también (salvo que uno
-declare `needs`), y los steps de un job siempre van en orden. En este repositorio,
-`tests.yml` y `security-scan.yml` corren en cada PR, y `branch-flow.yml` en cada
-PR a `main`. Esto es la integración continua (CI): cada cambio se comprueba antes
-de entrar. Que el check `test` sea obligatorio es lo que la convierte en un
-bloqueo y no en un aviso.
-
-### PR creados y revisados con IA
-
-Un agente como Claude Code o Codex puede hacer el trabajo repetitivo de un PR:
-crear la rama, escribir el commit, subirla y abrir el PR con una descripción que
-explica qué cambia y por qué. Otro agente puede revisarlo antes que una persona,
-con herramientas como la revisión de código de GitHub Copilot o un agente que lee
-el diff y deja comentarios en el PR. La revisión con IA no reemplaza a la humana:
-es una segunda mirada que encuentra lo mecánico (un caso borde, una prueba que
-falta, un secreto en un log) para que la persona se concentre en el diseño.
-
-Si repites el mismo proceso muchas veces, conviene escribirlo como una **skill**:
-una receta con los pasos, las reglas y los comandos que el agente sigue cada vez.
-Por ejemplo, una para crear un PR completo y otra para auditarlo antes del merge.
-Guárdalas en un repositorio propio, aparte de los proyectos, bien documentadas, y
-reutilízalas en todos tus repositorios.
-
-### Documentar cada proceso
-
-La misma idea vale para las personas. Documentar en una wiki cómo se despliega,
-cómo se renueva una credencial o qué hacer cuando el sitio no responde es una
-práctica que tu yo del futuro te va a agradecer, y también tu equipo, si trabajas
-con otros. La regla es documentar **sin secretos**: los nombres de las cosas y los
-pasos, nunca las IP reales, las claves ni los tokens. Esta guía es un ejemplo: la
-configuración real vive en una wiki privada, y aquí solo aparecen marcadores.
-
-### La revisión humana: la última capa
-
-Al final hay una persona. Revisa el PR con lo que una máquina no puede juzgar: si
-el diseño es razonable, si los nombres se entienden y si el cambio resuelve el
-problema correcto. También audita mientras el código se escribe, no solo al
-final: pide explicaciones al agente, rechaza lo que no entiende y corre las
-pruebas por su cuenta. Y es quien fusiona el PR de promoción a `main`.
-
-### Errores comunes en la calidad de la entrega
-
-- **Confiar solo en `AGENTS.md`.** Una instrucción escrita se puede ignorar. Lo
-  importante también va en el lint y en el CI.
-- **Tener un CI que falla pero no bloquea.** Sin el ruleset, el PR muestra la cruz
-  roja y se puede fusionar igual.
-- **Un archivo de reglas por agente.** `CLAUDE.md` y `AGENTS.md` con reglas
-  distintas terminan contradiciéndose. Una fuente y un puntero.
-- **Documentar con secretos.** Una wiki con una IP o un token deja de ser
-  documentación y pasa a ser una filtración.
-
-### Preguntas de entrevista sobre la calidad de la entrega
-
-#### 1. ¿Cómo garantizas la calidad de lo que publica un equipo que usa IA?
-
-**Respuesta:**
-
-Con capas. Las reglas del proyecto en `AGENTS.md` guían al agente. Prettier y el
-lint comprueban el formato y las reglas en cada máquina. Un CI obligatorio corre
-pruebas, lint y build en cada PR, y un ruleset impide fusionar sin el check en
-verde. Una revisión con IA busca lo mecánico, y una persona revisa el diseño y
-decide.
-
-#### 2. Trabajas con Claude Code y Codex en el mismo repositorio. ¿Dónde pones las reglas?
-
-**Respuesta:**
-
-En un solo archivo, `AGENTS.md`, que los dos leen. Para el agente que busca otro
-nombre, un puntero: `CLAUDE.md` con `@AGENTS.md`. Así hay una sola fuente de
-verdad y no dos copias que se separan.
-
-#### 3. Tu workflow de pruebas pasa, pero el PR se puede fusionar aunque falle. ¿Qué falta?
-
-**Respuesta:**
-
-Marcar su check como obligatorio en un ruleset de la rama. Sin eso, el CI avisa
-pero no bloquea.
-
-<!-- /study-guide:section:publish-p6-quality -->
-
----
-
-<!-- study-guide:section:publish-protections -->
-## De qué te protege esta configuración
-
-Cada pieza cierra una puerta concreta. Esta es la lista, con la pieza que la
-cierra:
-
-| Riesgo | Qué lo frena |
+| Campo | Valor del ejemplo |
 | --- | --- |
-| Que alguien encuentre la IP de tu servidor en el DNS | El registro con proxy: el DNS responde con una IP de Cloudflare |
-| Que alguien que sí conoce la IP le hable directo al servidor | El firewall, que solo acepta las IP de Cloudflare |
-| Que otra cuenta de Cloudflare apunte su zona a tu servidor y se salte tus reglas | AOP con certificado propio de tu zona |
-| Que alguien se haga pasar por tu servidor frente a Cloudflare | Full (strict), que verifica el certificado del origen |
-| Que alguien lea o modifique el tráfico en el camino | HTTPS en los dos tramos: navegador–Cloudflare y Cloudflare–servidor |
-| Una avalancha de tráfico que intenta tirar el sitio (DDoS) | La red de Cloudflare, que la absorbe antes de que llegue al servidor |
-| Que un desconocido entre al panel de Coolify o a la vista previa | Cloudflare Access, que pide iniciar sesión antes de dejar pasar |
-| Que se publique código que no compila o rompe las pruebas | El CI obligatorio y el ruleset, que impiden fusionar sin el check en verde |
-| Que un cambio llegue a producción sin pasar por revisión | El ruleset: a `main` solo se llega por un PR desde `development`, `release/*` o `hotfix/*` |
-| Que un build roto deje el sitio caído | Coolify, que conserva la versión anterior si el build falla |
-| Que una clave de API quede a la vista en el navegador | El proxy de Nginx en el servidor, que agrega la clave fuera del bundle |
-| Que un secreto termine publicado | Los secretos viven en cada panel, nunca en el repositorio ni en la wiki |
+| Repositorio | El de tu portfolio |
+| Rama | main |
+| Build pack | Dockerfile |
+| Dockerfile location | /Dockerfile |
+| Base directory | / |
+| Ports Exposes | 80 |
+| Dominio | https://app.example.com |
 
-Lo que **no** cubre: los errores dentro de tu propia aplicación (una ruta del
-backend sin autenticación, un dato sin validar), una cuenta de GitHub o de
-Cloudflare sin segundo factor de autenticación, ni un servidor que nadie
-actualiza. Esas puertas se cierran aparte: con revisión del código, con 2FA en
-cada cuenta y con mantenimiento periódico del servidor.
+No añadas un mapeo público de puerto del host: Traefik llega al puerto 80 por la red privada de Docker. Deja apagado el despliegue automático por ahora. Puedes lanzar una primera compilación manual para verificar la clonación y el build; el dominio estará listo para uso público al terminar los siguientes pasos.
 
-<!-- /study-guide:section:publish-protections -->
+Coolify instala y configura Traefik para dirigir el dominio al recurso. Traefik reenvía la petición internamente a Nginx, que entrega los archivos. Un 502 suele indicar un problema en ese tramo: revisa el puerto expuesto y los logs del contenedor.
+
+La GitHub App puede clonar aunque su webhook todavía no funcione. Un webhook es la notificación HTTP de un evento que disparará futuros despliegues. Le daremos una ruta pública limitada después de proteger el panel.
+
+### Comprobación: conecta el repositorio y crea el recurso de aplicación
+
+1. Coolify muestra el repositorio correcto.
+2. Un despliegue manual puede clonarlo y compilarlo; revisa el log, además del color.
+3. El recurso expone el puerto interno 80 sin un mapeo público. El despliegue automático sigue apagado.
+
+<!-- /study-guide:section:publish-p4-coolify -->
 
 ---
 
-<!-- study-guide:section:publish-full-diagram -->
-## El recorrido completo en un diagrama
+<!-- study-guide:section:publish-p5-dns -->
+## Módulo P5: Configura el dominio y HTTPS en las dos conexiones
 
-Con todas las piezas, la plataforma queda así. Arriba, el camino del código.
-Abajo, el camino de cada visita:
+El recurso existe. Conectaremos su nombre y prepararemos el certificado que verá Cloudflare en el origen.
 
-```
-CAMINO DEL CÓDIGO
+Un registro DNS relaciona un nombre con un valor. Un A contiene una IPv4; AAAA, una IPv6; CNAME apunta a otro nombre; TXT guarda texto de verificación. Aquí usamos A porque el VPS tiene una IPv4 fija.
 
-  Tú + agente de IA (AGENTS.md, Prettier, ESLint)
-        │ rama de trabajo
-        ▼
-  PR a development ──► CI: tests.yml, security-scan.yml ──► revisión con IA ──► revisión humana
-        │ ruleset: sin check verde no se fusiona
-        ▼
-  development ──► Coolify ──► vista previa (detrás de Access)
-        │ PR de promoción ──► CI + branch-flow.yml ──► tú fusionas
-        ▼
-  main ──► webhook de la GitHub App ──► Coolify construye el Dockerfile ──► contenedor nuevo
+Primero, en SSL/TLS → Origin Server de Cloudflare, crea un certificado Origin CA para `app.example.com`, `admin.example.com` y `hooks.example.com`, o tus nombres equivalentes. Guarda el certificado PEM como `example-origin.pem` y su clave privada como `example-origin.key` fuera del repositorio. Anota el vencimiento.
 
+En el servidor, mediante SSH, crea el directorio:
 
-CAMINO DE LA VISITA
+~~~bash
+sudo install -d -m 700 /data/coolify/proxy/certs
+~~~
+Copia los dos archivos con scp usando tu cuenta SSH. En una instalación por defecto administrada como root, desde la carpeta local que los contiene:
 
-  navegador
-        │ DNS: registro A con proxy ──► responde una IP de Cloudflare
-        ▼
-  Cloudflare (zona): TLS, DDoS, límite de peticiones, Access, caché
-        │ Full (strict): Cloudflare verifica al servidor
-        ▼
-  firewall del servidor: solo IP de Cloudflare
-        │ AOP por zona: el servidor verifica a Cloudflare
-        ▼
-  Traefik: elige el contenedor según el dominio
-        ▼
-  Nginx: entrega los archivos de Angular
-```
+~~~bash
+scp example-origin.pem root@<SERVER_IP>:/data/coolify/proxy/certs/example-origin.pem
+scp example-origin.key root@<SERVER_IP>:/data/coolify/proxy/certs/example-origin.key
+~~~
+En el servidor, restringe la clave con `sudo chmod 600 /data/coolify/proxy/certs/example-origin.key`. Nunca la pongas en Git. En Coolify, Servers → tu servidor → Proxy → Dynamic Configurations, añade `portfolio-certificate.yaml`:
 
-El resultado es una aplicación desplegada y segura que puede crecer: agregar otra
-aplicación es un registro DNS y un recurso en Coolify. Y la calidad de lo que se
-publica no depende de que nadie se acuerde de nada: las reglas guían, el lint y el
-CI comprueban, el ruleset bloquea y una persona decide.
+~~~yaml
+tls:
+  certificates:
+    - certFile: /traefik/certs/example-origin.pem
+      keyFile: /traefik/certs/example-origin.key
+~~~
+Coolify monta ese directorio como /traefik/certs dentro del proxy. Guarda y revisa sus logs por si falla la carga. La [documentación de certificados propios](https://coolify.io/docs/core/networking/proxy/traefik/custom-ssl-certs) explica el montaje y la renovación.
 
-<!-- /study-guide:section:publish-full-diagram -->
+Selecciona **Full (strict)** como modo de cifrado de la zona. El navegador verifica el certificado público de Cloudflare; Cloudflare verifica por separado el Origin CA de Traefik. Los navegadores normalmente no confían en un Origin CA al conectarse directamente al servidor.
+
+En DNS → Records añade un registro A de nombre app con la IPv4 del servidor y **Proxied** activado, la nube naranja. Crea los mismos registros con proxy para admin y hooks al configurar esos hosts. El DNS responde con direcciones del borde de Cloudflare; eso no borra posibles exposiciones históricas de la IP del origen ni sustituye un firewall.
+
+En este recurso nuevo todavía no se exige AOP. Si tu origen existente ya lo exige, configúralo en la zona antes de crear los registros; de otro modo fallará la primera petición. No traslades el orden de una zona nueva a un origen protegido que ya está funcionando.
+
+Activa Always Use HTTPS de Cloudflare para redirigir las visitas a HTTPS. El ejercicio usa Origin CA y no depende de abrir HTTP para un desafío de Let's Encrypt. Otra estrategia de certificados puede exigir reglas de firewall diferentes.
+
+### Comprobación: configura el dominio y https en las dos conexiones
+
+1. `nslookup app.example.com` devuelve direcciones de Cloudflare.
+2. `curl -I https://app.example.com/en/` obtiene una respuesta correcta sin desactivar la verificación del certificado.
+3. Está seleccionado Full (strict); los nombres y el vencimiento del certificado coinciden con el recurso.
+
+<!-- /study-guide:section:publish-p5-dns -->
+
+---
+
+<!-- study-guide:section:publish-p6-cloudflare -->
+## Módulo P6: Autentica a Cloudflare en el origen y limita el firewall
+
+El dominio público funciona. Full (strict) autentica tu servidor ante Cloudflare. Ahora autenticaremos a Cloudflare ante el servidor con Authenticated Origin Pulls (AOP), una comprobación de certificado de cliente.
+
+Usa un certificado propio para esta zona. El AOP global comparte un certificado entre cuentas y no identifica tu zona. Trabaja en tu computadora, en Bash con OpenSSL instalado: Git Bash con OpenSSL, Linux o macOS.
+
+~~~bash
+mkdir aop-example
+cd aop-example
+chmod 700 .
+openssl req -x509 -newkey rsa:4096 -sha256 -days 1825 -keyout aop-ca.key -out aop-ca.crt -subj "/CN=example.com Origin Pull CA" -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign,cRLSign"
+openssl req -new -newkey rsa:2048 -noenc -keyout aop-client.key -out aop-client.csr -subj "/CN=example.com Origin Pull Client"
+~~~
+Elige una contraseña segura para la clave de la CA cuando se solicite. Crea `aop-client.ext` en esa carpeta:
+
+~~~text
+basicConstraints=critical,CA:FALSE
+keyUsage=critical,digitalSignature
+extendedKeyUsage=clientAuth
+~~~
+
+~~~bash
+openssl x509 -req -in aop-client.csr -CA aop-ca.crt -CAkey aop-ca.key -CAcreateserial -out aop-client.crt -days 365 -sha256 -extfile aop-client.ext
+chmod 600 aop-ca.key aop-client.key
+openssl x509 -in aop-client.crt -noout -dates -issuer -subject
+~~~
+En la pestaña Authenticated Origin Pulls de Cloudflare, sección **Zone-level**, sube `aop-client.crt` con `aop-client.key` y actívalo. Sube el certificado de cliente, no el de la CA. Conserva fuera del servidor la clave privada de la CA; al servidor solo llega su certificado público:
+
+~~~bash
+scp aop-ca.crt root@<SERVER_IP>:/data/coolify/proxy/certs/aop-ca.crt
+~~~
+Añade `portfolio-aop.yaml` a la configuración dinámica de Coolify:
+
+~~~yaml
+tls:
+  options:
+    default:
+      minVersion: VersionTLS12
+      clientAuth:
+        caFiles:
+          - /traefik/certs/aop-ca.crt
+        clientAuthType: RequireAndVerifyClientCert
+~~~
+La opción `default` se aplica a los routers HTTPS que no seleccionan otra opción TLS. En este servidor dedicado de una sola zona, comprueba que los routers de aplicación, panel y webhook no la sobrescriben. Guarda, revisa los logs del proxy y verifica la aplicación antes de seguir. El certificado por zona debe estar activado en Cloudflare antes de que el origen lo exija.
+
+En un servidor compartido, prueba primero una opción con nombre en un router de ensayo y prepara cada zona antes de convertirla en default. Esa migración queda fuera de este ejercicio de una sola zona.
+
+Prueba dos recorridos: la petición normal por Cloudflare debe seguir funcionando; una petición desde el servidor al proxy local sin certificado de cliente debe fallar. Descarga la raíz Origin CA correspondiente desde la [página oficial de Origin CA](https://developers.cloudflare.com/ssl/origin-configuration/origin-ca/) como `origin-ca-root.pem` en el servidor y ejecuta:
+
+~~~bash
+curl --resolve app.example.com:443:127.0.0.1 --cacert origin-ca-root.pem https://app.example.com/en/
+~~~
+El fallo esperado es la exigencia del certificado de cliente, no un certificado de servidor sin confianza. Un fallo genérico de conexión no demuestra AOP; revisa los logs del proxy. El [procedimiento oficial de AOP](https://developers.cloudflare.com/ssl/origin-configuration/authenticated-origin-pull/set-up/zone-level/) explica la activación y las alertas de vencimiento.
+
+Finalmente, usa el firewall del proveedor del VPS para aceptar TCP 443 solo desde **todos los rangos IPv4 e IPv6 vigentes** de [Cloudflare IPs](https://www.cloudflare.com/ips/). Mantén SSH limitado a tu origen de administración, con una sesión y la consola del proveedor disponibles durante la prueba. Bloquea desde internet los mapeos directos de aplicaciones y los puertos de los paneles. En esta estrategia de certificados, el puerto público 80 puede quedar cerrado; las redirecciones HTTPS se resuelven en el borde.
+
+El firewall limita los orígenes de red y AOP limita los certificados de cliente. Registra el vencimiento y la renovación tanto de Origin CA como del cliente AOP. Prepara los archivos renovados y comprueba el recorrido válido antes de retirar los anteriores.
+
+### Comprobación: autentica a cloudflare en el origen y limita el firewall
+
+1. La página pública sigue funcionando por Cloudflare.
+2. Desde el servidor, una petición sin certificado de cliente llega a Traefik y falla por ese motivo.
+3. Desde otra máquina, el firewall bloquea el acceso directo a la IP del origen con el hostname correcto.
+4. SSH sigue disponible y los vencimientos están registrados.
+
+<!-- /study-guide:section:publish-p6-cloudflare -->
+
+---
+
+<!-- study-guide:section:publish-p7-protections -->
+## Módulo P7: Protege el panel y expón solo el webhook de GitHub
+
+La aplicación pública está protegida. El panel necesita comprobar la identidad de quien entra; GitHub necesita una sola ruta de eventos que no le pida iniciar sesión en Access.
+
+Configura el dominio de instancia de Coolify como `https://admin.example.com` y conserva el túnel SSH. Crea su DNS con proxy y comprueba que Origin CA cubre ese nombre.
+
+En Cloudflare Zero Trust → Access → Applications añade una aplicación self-hosted para el hostname admin completo. Crea una política Allow para tu identidad o grupo mediante el proveedor de identidad que hayas configurado. Evita una regla Everyone. Después de autenticarte, comprueba el panel y sus funciones en tiempo real; una pantalla de login no demuestra que funcione el destino.
+
+El webhook usará otro hostname: `hooks.example.com`. En Dynamic Configurations del proxy añade `portfolio-hooks.yaml`:
+
+~~~yaml
+http:
+  routers:
+    portfolio-github-hook:
+      entryPoints:
+        - https
+      rule: "Host(`hooks.example.com`) && Path(`/webhooks/source/github/events`) && Method(`POST`)"
+      priority: 100
+      service: portfolio-coolify
+      tls:
+        options: default
+  services:
+    portfolio-coolify:
+      loadBalancer:
+        servers:
+          - url: http://coolify:8080
+~~~
+La regla coincide solo con ese hostname, esa ruta exacta y el método POST. Exige la opción AOP. En la red Docker predeterminada de Coolify, el destino es `coolify:8080`; confirma que ambos contenedores comparten esa red privada con `docker inspect coolify` y `docker inspect coolify-proxy`. Si tu instalación difiere, usa su servicio y puerto privados reales.
+
+Deja el hostname hooks fuera de la aplicación Access del panel; si una aplicación Access más amplia lo incluye, acota esa política o excluye solo este hostname. Ningún otro router debe publicar el panel mediante hooks.
+
+En la GitHub App configura la URL del webhook como `https://hooks.example.com/webhooks/source/github/events`. Conserva la coincidencia del secreto del webhook entre la aplicación y Coolify. GitHub firma las entregas y Coolify debe validar esa firma. Los service tokens de Access sirven para otras automatizaciones, pero el webhook de GitHub no envía esos headers por su cuenta.
+
+Usa el dominio de instancia como dirección privada del panel y comprueba que los callbacks de la GitHub App siguen volviendo a él. No abras todo el panel para reparar un callback.
+
+Cloudflare también filtra abuso en el borde. El plan Free incluye un conjunto limitado de reglas WAF administradas; los planes pagos amplían sus capacidades. Estos filtros complementan la validación de la aplicación y el mantenimiento del servidor.
+
+### Comprobación: protege el panel y expón solo el webhook de github
+
+1. En incógnito, admin exige Access; después de iniciar sesión, el panel funciona.
+2. `https://hooks.example.com/` y una ruta de webhook incorrecta nunca muestran el panel.
+3. Se rechaza un evento falsificado; Recent Deliveries de GitHub muestra una entrega firmada correcta.
+4. Los puertos del panel siguen sin ser accesibles directamente desde internet.
+
+<!-- /study-guide:section:publish-p7-protections -->
+
+---
+
+<!-- study-guide:section:publish-p8-diagram -->
+## Módulo P8: Publica un cambio y prueba el proceso completo
+
+Las piezas están listas. Activa el despliegue automático del recurso en Coolify. Crea una rama, cambia una frase visible, abre un PR y espera sus comprobaciones y su revisión. Fusiona después de pasar ese control.
+
+GitHub envía un evento firmado al hostname hooks. Coolify clona main, construye la imagen y arranca la versión nueva. Comprueba el SHA del commit en el log del despliegue; después pide la página pública y busca la frase nueva exacta. El éxito del webhook solo demuestra la entrega del evento.
+
+En un recurso de pruebas, provoca a propósito un fallo de construcción de imagen y confirma que se sigue sirviendo la versión anterior. Después restaura el código correcto. Esto comprueba un fallo **durante la compilación**, no cualquier fallo en ejecución: una aplicación puede compilar y tener una ruta rota. Revisa los health checks y practica redesplegar un commit anterior que sabes que funciona.
+
+La plataforma completa queda así:
+
+~~~text
+Código: rama → PR → pruebas + revisión → main → webhook firmado → Coolify → imagen
+Visita: navegador → Cloudflare → firewall del proveedor → Traefik → Nginx → HTML
+                  Full (strict) verifica el origen; AOP verifica al cliente en el origen
+Admin: navegador → comprobación de identidad en Access → panel protegido
+~~~
+| Riesgo | Control y su límite |
+| --- | --- |
+| Acceso directo al origen | Firewall del proveedor; comprobar las dos familias IP y todos los puertos públicos |
+| Otra cuenta de Cloudflare llegando al router protegido | Certificado AOP propio y opción TLS default obligatoria |
+| Cambios sin comprobar que llegan a main | Check obligatorio, revisión y ausencia de bypass sin revisar |
+| Un build fallido que reemplaza el sitio que funcionaba | Observar la versión anterior; los fallos en ejecución requieren otras pruebas |
+| Panel de administración expuesto | Access, puertos privados y ningún router público alternativo |
+
+Conserva un procedimiento breve: cómo desplegar, leer logs, renovar cada certificado, entrar por la conexión privada y restaurar una versión conocida. Guarda las credenciales en los servicios que las necesitan, fuera de Git y de la documentación pública.
+
+### Preguntas para repasar
+
+**¿Por qué hay dos certificados?** Full (strict) verifica al servidor. AOP verifica al cliente que se conecta a ese servidor; sus claves, autoridades de confianza y vencimientos son diferentes.
+
+**¿Un CI verde garantiza el despliegue?** Comprueba los casos que realmente ejecuta. El check obligatorio bloquea la fusión; las pruebas de las rutas y del contenido público verifican la entrega.
+
+**¿Qué demuestra un 2xx del webhook?** Que el receptor aceptó el evento. El log del despliegue y la página pública demuestran las etapas siguientes.
+
+**¿Qué sigue siendo tu responsabilidad?** La autenticación y validación de la aplicación, el segundo factor de las cuentas, los backups, las actualizaciones y la recuperación. Un CDN o proxy inverso no toma esas decisiones por ti.
+
+### Comprobación: publica un cambio y prueba el proceso completo
+
+1. GitHub registra el evento firmado correcto y Coolify muestra el commit esperado.
+2. El HTML público contiene la frase editada; las rutas válidas funcionan y las desconocidas devuelven 404.
+3. El build fallido del recurso de pruebas conserva visible la frase anterior.
+4. El procedimiento registra las renovaciones y la recuperación que realmente comprobaste.
+
+<!-- /study-guide:section:publish-p8-diagram -->
+
+## Vocabulario del recorrido
+
+| Término | Significado en este ejemplo |
+| --- | --- |
+| Origen | El servidor al que Cloudflare envía la petición |
+| Zona | El dominio administrado por Cloudflare y su configuración |
+| Proxy inverso | Intermediario que recibe peticiones en nombre del servidor |
+| CDN | Red distribuida que puede entregar contenido cerca de quien visita |
+| TLS | Protocolo que cifra una conexión y permite comprobar certificados |
+| CA | Autoridad que firma certificados; su clave privada debe protegerse |
+| mTLS | Autenticación mediante certificados de ambos extremos de una conexión |
+| CI | Integración continua: comprobaciones automáticas de los cambios |
+| CD | Entrega o despliegue continuo, según dónde se conserve la decisión humana |
+| Webhook | Notificación HTTP de un evento; no demuestra por sí sola un despliegue |
+| Ruleset | Reglas de GitHub que controlan cómo puede cambiar una rama |
+| WAF | Filtro de peticiones HTTP según reglas; no reemplaza la seguridad de la aplicación |

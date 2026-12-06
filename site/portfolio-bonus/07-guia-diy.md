@@ -5,7 +5,7 @@
 Esta parte construye la guía DIY del portfolio. DIY viene del inglés *do it
 yourself*, «hazlo tú mismo». Es una versión corta de esta guía de construcción,
 en inglés y en español, para quien quiere convertir una plantilla en su propio
-portfolio y CV con Angular. Tiene seis pasos, y cada uno dice qué cambiar, qué
+portfolio y CV con Angular. Tiene ocho pasos, y cada uno dice qué cambiar, qué
 archivo abrir y cómo comprobar el resultado. La sección tiene además una segunda
 guía, más corta y con su propia página, para imprimir un CV a PDF desde HTML y
 CSS. El repositorio es el del portfolio
@@ -38,11 +38,15 @@ de pasos.
 [janioisacura.com/es/diy](https://janioisacura.com/es/diy), y su entrada está en
 la portada, arriba de Contacto. La guía del CV vive en
 [janioisacura.com/en/diy/cv-pdf](https://janioisacura.com/en/diy/cv-pdf), y su
-entrada está debajo de la primera. La tercera, la versión corta de la
-[Parte 8: Tu propia plataforma para mostrar tu trabajo](08-publicar-tu-trabajo.md),
-vive en [janioisacura.com/en/diy/platform](https://janioisacura.com/en/diy/platform)
-y cierra con un enlace a esa parte completa. Para verlas en local, `npm start` y
+entrada está debajo de la primera. La tercera, la
+[Parte 8: Tu propia plataforma para mostrar tu trabajo](08-publicar-tu-trabajo.md)
+contada en el sitio, vive en
+[janioisacura.com/en/diy/platform](https://janioisacura.com/en/diy/platform). Para verlas en local, `npm start` y
 abrir `/en/diy`, `/en/diy/cv-pdf` o `/en/diy/platform`.
+
+
+
+La revisión editorial convierte las guías públicas en recorridos reproducibles. La de Angular construye un ejemplo propio en ocho pasos: proyecto, hero completo, estilos, YAML y validación, idiomas, Markdown, imagen y compilación. Conserva los fragmentos anteriores y añade hero y languages. La del CV mantiene cuatro pasos y comienza con una fuente del sistema. La de plataforma ordena primero el contenedor y el CI, después el recurso, DNS y certificados, la protección del origen, el panel y el webhook, y la comprobación de entrega; cada paso tiene instrucciones y resultado esperado. Los fragmentos de implementación de esta página explican el componente y su esquema; no son el código del proyecto didáctico.
 
 **Qué vas a aprender:**
 
@@ -742,11 +746,16 @@ en el sitemap, sin copiar la página entera.
   Angular, debajo la del CV y al final la de la plataforma, cada una con su
   título, su descripción y su botón.
 - **La tercera guía confirmó la lista.** La de la plataforma (`diy-platform.yml`,
-  en `/diy/platform`) resume en seis pasos la
+  en `/diy/platform`) cuenta en el sitio la
   [Parte 8, tu propia plataforma para mostrar tu trabajo](08-publicar-tu-trabajo.md),
-  y su cierre lleva a esa parte completa. Agregarla fue sumar una línea en cada
-  lista, sus dos archivos de contenido y sus etiquetas («Lo que hacen las
-  herramientas» y «Lo que añades tú»), sin tocar la página.
+  como un tutorial que construye y comprueba la plataforma, sin enlace de cierre. Agregarla
+  fue sumar una línea en cada lista y sus dos archivos de contenido.
+- **Pasos narrativos.** Una guía que se lee como una historia no encaja en las
+  cajas de «El cambio», «Dónde mirar» y «Cómo comprobarlo». Por eso un paso puede
+  ser de dos clases: un paso práctico, con todos los campos, o un paso narrativo,
+  con solo su `id`, su título y su texto. La validación rechaza un paso con
+  algunos campos prácticos y no todos, y la página muestra las cajas solo cuando
+  el paso las tiene.
 
 ### El código
 
